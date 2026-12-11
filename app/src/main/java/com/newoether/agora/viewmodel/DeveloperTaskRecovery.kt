@@ -25,6 +25,34 @@ internal class DeveloperTaskRecovery(
                 it.id.startsWith(Constants.RESULT_MSG_PREFIX) }).lastOrNull()?.id
     }
 
+    suspend fun control(project: String, action: String, stop: (String) -> Unit): SendAcceptance.Control? {
+        val journal = DeveloperTaskJournal(base, project)
+        try {
+            val point = journal.snapshot() ?: error("В проекте ещё нет задачи ИИ")
+            when (action) {
+                "статус" -> report("${point.phase} · раундов: ${point.rounds}. ${point.reason}")
+                "пауза", "стоп" -> {
+                    check(point.phase !in setOf("done", "stopped")) { "Задача уже завершена" }
+                    val stopping = action == "стоп"
+                    val changed = journal.change { latest ->
+                        check(latest != null && latest.task == point.task && latest.phase !in setOf("done", "stopped"))
+                        latest.copy(phase = if (stopping) "stopped" else "paused",
+                            reason = if (stopping) "Остановлена владельцем" else "Пауза по запросу владельца",
+                            reservation = null)
+                    }
+                    if (stopping && registry.get(project)?.controlsRun(changed.run) == true) stop(project)
+                    report(if (stopping) "Задача остановлена" else "Пауза сохранена. Начатый вызов может завершиться.")
+                }
+                "продолжить" -> check(resume(project, manual = true)) {
+                    "Продолжение недоступно. Проверьте статус задачи и дождитесь завершения текущего вызова."
+                }
+                else -> error("Команды: /задача статус, пауза, продолжить, стоп")
+            }
+            return SendAcceptance.Control(point.visible, project)
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) { report(e.message ?: "Не удалось изменить состояние задачи"); return null }
+    }
+
     suspend fun opened(project: String) {
         if (!isDeveloperProject(project)) return
         try { resume(project, manual = false) }
@@ -64,7 +92,7 @@ internal class DeveloperTaskRecovery(
             val staged = prior.stagedResult?.let { conversations.getMessage(it) }
             point = journal.change {
                 check(it == prior)
-                if (staged?.runId == prior.run && staged.conversationId == project && staged.id == prior.stagedResult)
+                if (staged != null && staged.runId == prior.run && staged.conversationId == project && staged.id == prior.stagedResult)
                     prior.commitRound(staged.id)
                 else prior.copy(phase = "review", reason = "Исход вызова неизвестен. Проверьте проект; повтор отключён.")
             }

@@ -17,6 +17,9 @@ sealed interface SendAcceptance {
         override val conversationId: String,
     ) : SendAcceptance
 
+    /** Local command receipt. messageId refers to the durable task's visible message. */
+    data class Control(override val messageId: String, override val conversationId: String) : SendAcceptance
+
     data class Queued(
         override val messageId: String,
         override val conversationId: String,
