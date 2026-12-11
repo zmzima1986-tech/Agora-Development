@@ -87,6 +87,7 @@ internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, ref
     var minutes by remember(project) { mutableStateOf("30") }
     var interactive by remember(project) { mutableStateOf(false) }
     var input by remember(project, selected) { mutableStateOf("") }
+    var inputModes by remember(project, selected) { mutableStateOf(ProjectAnsiScreen.InputModes()) }
     var resizeOpen by remember(project, selected) { mutableStateOf(false) }
     var rows by remember(project, selected) { mutableStateOf("24") }
     var cols by remember(project, selected) { mutableStateOf("80") }
@@ -195,7 +196,7 @@ internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, ref
         if (job?.pty == true) {
             Row {
                 FilterChip(selected = ansi, onClick = { ansi = true }, label = { Text("ANSI") })
-                FilterChip(selected = !ansi, onClick = { ansi = false },
+                FilterChip(selected = !ansi, onClick = { ansi = false; inputModes = ProjectAnsiScreen.InputModes() },
                     label = { Text(stringResource(R.string.project_terminal_history)) })
             }
         }
@@ -203,7 +204,7 @@ internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, ref
         Surface(Modifier.weight(1f).fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow,
             shape = MaterialTheme.shapes.medium) {
             if (screenActive && job != null) {
-                ProjectAnsiView(project, job.id, manager, screenRows, screenCols)
+                ProjectAnsiView(project, job.id, manager, screenRows, screenCols) { inputModes = it }
             } else SelectionContainer {
                 Text(currentLog?.text ?: stringResource(R.string.agora_ws_no_output),
                     Modifier.verticalScroll(scroll).padding(8.dp), fontFamily = FontFamily.Monospace,
@@ -231,18 +232,26 @@ internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, ref
         }
         if (job?.acceptsInput == true) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(input, { if (it.toByteArray().size <= 4095) input = it },
+                OutlinedTextField(input, { if (it.toByteArray().size <= 4080 && it.none(Char::isISOControl)) input = it },
                     label = { Text(stringResource(R.string.project_terminal_input)) }, singleLine = true,
                     modifier = Modifier.weight(1f))
                 TextButton(onClick = {
-                    val line = input + "\n"
+                    val text = (if (screenActive) inputModes else ProjectAnsiScreen.InputModes()).paste(input)
+                    act { manager.writeProjectPty(project, job.id, text); input = "" }
+                }, enabled = !busy && input.isNotEmpty()) { Text(stringResource(R.string.project_terminal_send)) }
+                TextButton(onClick = {
+                    val modes = if (screenActive) inputModes else ProjectAnsiScreen.InputModes()
+                    val line = modes.paste(input) + "\r"
                     act { manager.writeProjectPty(project, job.id, line); input = "" }
-                }, enabled = !busy) { Text(stringResource(R.string.project_terminal_send)) }
+                }, enabled = !busy) { Text("↵") }
             }
             Row(Modifier.horizontalScroll(rememberScrollState())) {
+                val modes = if (screenActive) inputModes else ProjectAnsiScreen.InputModes()
                 for ((label, key) in listOf("Ctrl-C" to "\u0003", "Ctrl-D" to "\u0004", "Esc" to "\u001b",
-                    "Tab" to "\t", "←" to "\u001b[D", "↑" to "\u001b[A", "↓" to "\u001b[B",
-                    "→" to "\u001b[C", "⌫" to "\u007f", "Enter" to "\r")) {
+                    "Tab" to "\t", "←" to modes.arrow('D'), "↑" to modes.arrow('A'), "↓" to modes.arrow('B'),
+                    "→" to modes.arrow('C'), "Home" to modes.arrow('H'), "End" to modes.arrow('F'),
+                    "PgUp" to "\u001b[5~", "PgDn" to "\u001b[6~", "Del" to "\u001b[3~",
+                    "⌫" to "\u007f", "Enter" to "\r")) {
                     TextButton(onClick = { act { manager.writeProjectPty(project, job.id, key) } }, enabled = !busy) {
                         Text(label)
                     }

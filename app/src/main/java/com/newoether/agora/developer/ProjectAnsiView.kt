@@ -25,11 +25,13 @@ import org.json.JSONObject
 
 /** Reconstruct from retained raw bytes; continue by absolute byte offset without replaying commands. */
 @Composable
-internal fun ProjectAnsiView(project: String, job: String, manager: SandboxManager, rows: Int, cols: Int) {
+internal fun ProjectAnsiView(project: String, job: String, manager: SandboxManager, rows: Int, cols: Int,
+    onInputModes: (ProjectAnsiScreen.InputModes) -> Unit = {}) {
     var frame by remember(project, job) { mutableStateOf<ProjectAnsiScreen.Snapshot?>(null) }
     var incomplete by remember(project, job) { mutableStateOf(false) }
     var error by remember(project, job) { mutableStateOf<String?>(null) }
     val dimensions by rememberUpdatedState(rows to cols)
+    val reportModes by rememberUpdatedState(onInputModes)
     LaunchedEffect(project, job, manager) {
         var offset = 0L
         var screen = ProjectAnsiScreen(dimensions.first, dimensions.second)
@@ -56,10 +58,14 @@ internal fun ProjectAnsiView(project: String, job: String, manager: SandboxManag
                 }
                 frame = update.first
                 incomplete = incomplete || update.second
+                reportModes(if (incomplete || update.third) ProjectAnsiScreen.InputModes() else update.first.inputModes)
                 error = null
                 delay(if (update.third) 50 else 500)
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { error = e.message ?: "Terminal output unavailable"; delay(1000) }
+            catch (e: Exception) {
+                reportModes(ProjectAnsiScreen.InputModes())
+                error = e.message ?: "Terminal output unavailable"; delay(1000)
+            }
         }
     }
     Column(Modifier.fillMaxSize()) {

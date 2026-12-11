@@ -9,7 +9,15 @@ internal class ProjectAnsiScreen(rows: Int = 24, columns: Int = 80) {
     internal data class Style(val foreground: Int? = null, val background: Int? = null,
         val bold: Boolean = false, val underline: Boolean = false, val inverse: Boolean = false)
     internal data class Cell(val text: String = " ", val style: Style = Style(), val continuation: Boolean = false)
-    internal data class Snapshot(val lines: List<List<Cell>>, val row: Int, val column: Int, val cursor: Boolean)
+    internal data class InputModes(val applicationCursor: Boolean = false, val bracketedPaste: Boolean = false) {
+        fun arrow(letter: Char): String {
+            require(letter in "ABCDHF")
+            return "\u001b" + (if (applicationCursor) "O" else "[") + letter
+        }
+        fun paste(text: String): String = if (bracketedPaste) "\u001b[200~$text\u001b[201~" else text
+    }
+    internal data class Snapshot(val lines: List<List<Cell>>, val row: Int, val column: Int,
+        val cursor: Boolean, val inputModes: InputModes)
     private class Buffer(val rows: Int, val columns: Int) {
         var cells = Array(rows) { Array(columns) { Cell() } }
         var y = 0
@@ -30,6 +38,12 @@ internal class ProjectAnsiScreen(rows: Int = 24, columns: Int = 80) {
     private var autoWrap = true
     private var origin = false
     private var insert = false
+    private var inputModes = InputModes()
+    private var g0Graphics = false
+    private var g1Graphics = false
+    private var useG1 = false
+    private var charsetTarget = 0
+    private var tabs = BooleanArray(primary.columns) { it > 0 && it % 8 == 0 }
     private var state = 0 // 0=text, 1=ESC, 2=CSI, 3=ignored string, 4=string ESC, 5=ESC intermediate
     private val sequence = StringBuilder()
     private val palette = intArrayOf(0xff171b22.toInt(), 0xffe06c75.toInt(), 0xff98c379.toInt(),
@@ -70,8 +84,10 @@ internal class ProjectAnsiScreen(rows: Int = 24, columns: Int = 80) {
             for (line in new.cells) normalize(line)
             return new
         }
+        val previousTabs = tabs
         primary = resize(primary)
         alternate = resize(alternate)
+        tabs = BooleanArray(cc) { i -> previousTabs.getOrNull(i) ?: (i > 0 && i % 8 == 0) }
     }
 
     private fun reset() {
@@ -83,11 +99,28 @@ internal class ProjectAnsiScreen(rows: Int = 24, columns: Int = 80) {
         autoWrap = true
         origin = false
         insert = false
+        inputModes = InputModes()
+        g0Graphics = false; g1Graphics = false; useG1 = false
+        tabs = BooleanArray(primary.columns) { it > 0 && it % 8 == 0 }
         state = 0
         sequence.clear()
     }
 
-    fun snapshot() = Snapshot(b.cells.map { it.toList() }, b.y, b.x, showCursor)
+    fun snapshot() = Snapshot(b.cells.map { it.toList() }, b.y, b.x, showCursor, inputModes)
+
+    private fun tab(forward: Boolean, count: Int = 1) {
+        repeat(count.coerceIn(1, b.columns)) {
+            val next = if (forward) (b.x + 1 until b.columns).firstOrNull { tabs[it] }
+                else (b.x - 1 downTo 0).firstOrNull { tabs[it] }
+            move(b.y, next ?: if (forward) b.columns - 1 else 0)
+        }
+    }
+
+    private fun graphic(cp: Int): Int {
+        if (!(if (useG1) g1Graphics else g0Graphics) || cp !in 0x5f..0x7e) return cp
+        // DEC special graphics, including the line-drawing characters used by ncurses.
+        return " ◆▒␉␌␍␊°±␤␋┘┐┌└┼⎺⎻─⎼⎽├┤┴┬│≤≥π≠£·"[cp - 0x5f].code
+    }
 
     fun feed(text: String) {
         var index = 0
@@ -111,7 +144,9 @@ internal class ProjectAnsiScreen(rows: Int = 24, columns: Int = 80) {
         if (cp < 32 || cp in 0x7f..0x9f) {
             when (cp) {
                 8 -> move(b.y, b.x - 1)
-                9 -> move(b.y, (b.x / 8 + 1) * 8)
+                9 -> tab(true)
+                14 -> useG1 = true
+                15 -> useG1 = false
                 10, 11, 12, 0x84 -> lineFeed()
                 13 -> move(b.y, 0)
                 0x85 -> { lineFeed(); move(b.y, 0) }
@@ -125,7 +160,9 @@ internal class ProjectAnsiScreen(rows: Int = 24, columns: Int = 80) {
                 when (cp.toChar()) {
                     '[' -> { state = 2; sequence.clear() }
                     ']', 'P', '^', '_' -> state = 3
-                    '(', ')', '*', '+', '#', '%' -> state = 5
+                    '(', ')' -> { charsetTarget = if (cp == 40) 0 else 1; state = 5 }
+                    '*', '+', '#', '%' -> { charsetTarget = -1; state = 5 }
+                    'H' -> tabs[b.x] = true
                     '7' -> save()
                     '8' -> restore()
                     'D' -> lineFeed()
@@ -134,7 +171,11 @@ internal class ProjectAnsiScreen(rows: Int = 24, columns: Int = 80) {
                     'c' -> reset()
                 }
             }
-            5 -> state = 0
+            5 -> {
+                if (charsetTarget == 0) g0Graphics = cp == '0'.code
+                if (charsetTarget == 1) g1Graphics = cp == '0'.code
+                state = 0
+            }
             2 -> {
                 if (cp in 0x40..0x7e) {
                     csi(sequence.toString(), cp.toChar())
@@ -143,7 +184,7 @@ internal class ProjectAnsiScreen(rows: Int = 24, columns: Int = 80) {
                 } else if (cp in 0x20..0x3f && sequence.length < 128) sequence.append(cp.toChar())
                 else { sequence.clear(); state = 0 }
             }
-            else -> put(cp)
+            else -> put(graphic(cp))
         }
     }
 
@@ -246,6 +287,8 @@ internal class ProjectAnsiScreen(rows: Int = 24, columns: Int = 80) {
         if (command == 'h' || command == 'l') {
             val enabled = command == 'h'
             for (v in values) if (privateMode) when (v) {
+                1 -> inputModes = inputModes.copy(applicationCursor = enabled)
+                2004 -> inputModes = inputModes.copy(bracketedPaste = enabled)
                 6 -> { origin = enabled; move(if (enabled) b.top else 0, 0) }
                 7 -> { autoWrap = enabled; b.pendingWrap = false }
                 25 -> showCursor = enabled
@@ -300,6 +343,13 @@ internal class ProjectAnsiScreen(rows: Int = 24, columns: Int = 80) {
                 if (top >= 0 && bottom in top + 1 until b.rows) {
                     b.top = top; b.bottom = bottom; move(if (origin) top else 0, 0)
                 }
+            }
+            'I' -> tab(true, n)
+            'Z' -> tab(false, n)
+            'g' -> when (values.first()) {
+                0 -> tabs[b.x] = false
+                3 -> tabs.fill(false)
+                else -> Unit
             }
             's' -> save()
             'u' -> restore()
