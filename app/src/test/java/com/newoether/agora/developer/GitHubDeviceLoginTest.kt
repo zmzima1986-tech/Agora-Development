@@ -5,6 +5,8 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [35], application = android.app.Application::class)
 class GitHubDeviceLoginTest {
     @Test fun tokenTemplateIsScopedToFixedGitHubHostAndPrefillsPermissions() {
         val uri = URI(githubTokenTemplate("owner/repo"))

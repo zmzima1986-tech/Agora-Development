@@ -9,6 +9,8 @@ import java.security.Signature
 import java.util.Base64
 import org.json.JSONObject
 
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [35], application = android.app.Application::class)
 class GitHubLocalAppTest {
     @Test fun manifestIsPrivateAndHasOnlyProjectPermissions() {
         val row = githubAppManifest("http://127.0.0.1:1234/callback", "Fixture")
