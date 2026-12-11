@@ -13,7 +13,8 @@ internal object ProjectToolOutput {
     fun command(result: SandboxManager.SandboxResult): String = JSONObject().apply {
         put("exit_code", result.exitCode)
         if (result.exitCode != 0) put("failed", true)
-        fun excerpt(key: String, text: String) {
+        fun excerpt(key: String, raw: String) {
+            val text = com.newoether.agora.sandbox.redactTerminalSecrets(raw)
             if (text.length <= 4096) put(key, text)
             else {
                 put(key, text.take(1024) + "\n[…]\n" + text.takeLast(3072))

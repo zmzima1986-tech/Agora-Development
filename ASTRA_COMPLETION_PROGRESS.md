@@ -51,3 +51,7 @@
 ### Новый Android-проект без ручной установки Gradle wrapper
 
 Изменены app/build.gradle.kts, AppContainer.kt, DeveloperWorkspace.kt, DeveloperTools.kt, ProjectAndroidBuild.kt и ProjectAndroidWorkflow.kt. Добавлен ProjectAndroidStarter.kt. create_project публикует новый дочерний каталог с отдельным applicationId, Java Activity, манифестом, Gradle-проектом и wrapper из исходников Agora. Перед публикацией проверяются права и свободный путь. Можно создать проект и в клонированном репозитории с README. environment, assemble и prepare_workflow принимают относительный корень Gradle. Для первой сборки нужны доступ к дистрибутиву и Maven либо заполненный кеш. Это начало исходников владельца; результат исполнения APK ещё не проверен. Далее — провести статическую проверку упаковки wrapper и защиты вывода синхронного Linux.
+
+### Вывод кратких команд и секреты
+
+Изменены TerminalSecretFilter.kt, ProjectLinux.kt, ProjectToolOutput.kt и DeveloperTools.kt. К потоковым фрагментам синхронного Linux и конечной выдержке применяется тот же фильтр известных префиксов, что и у фонового терминала. Проверка команды до выполнения охватывает также project_shell и project_command. Произвольный неизвестный пароль в пользовательском файле не распознаётся по смыслу. Токены GitHub по-прежнему принадлежат отдельному клиенту. Следующий шаг — сверить правила контекста, доступ к зависимостям и заполнить карту сценариев для интегратора.

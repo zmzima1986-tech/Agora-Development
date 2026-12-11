@@ -55,5 +55,6 @@ internal suspend fun runProjectCommand(
 internal fun validateProjectShell(command: String, timeoutMs: Int) {
     require(command.isNotBlank() && command.toByteArray(Charsets.UTF_8).size <= 64 * 1024 &&
         command.none { it == '\u0000' }) { "Invalid project shell command" }
+    com.newoether.agora.sandbox.requireCredentialFreeCommand(command)
     require(timeoutMs in 1_000..120_000) { "Project shell timeout must be 1000..120000 ms" }
 }

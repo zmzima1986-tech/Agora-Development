@@ -7,6 +7,10 @@ private val prefixes = listOf("github_pat_", "ghp_", "gho_", "ghu_", "ghs_", "gh
 internal fun validateTerminalRequest(command: String, timeout: Int) {
     require(command.isNotBlank() && '\u0000' !in command && command.toByteArray().size <= SHELL_COMMAND_MAX_BYTES)
     require(timeout in 1_000..86_400_000)
+    requireCredentialFreeCommand(command)
+}
+
+internal fun requireCredentialFreeCommand(command: String) {
     require(prefixes.none { it in command }) { "Credentials and PEM blocks cannot be stored in a terminal command" }
 }
 

@@ -126,9 +126,13 @@ internal class DeveloperTools(
 
     override fun executeEvents(name: String, arguments: String, ctx: GenerationContext) =
         kotlinx.coroutines.flow.channelFlow<com.newoether.agora.tool.ToolExecutionEvent> {
+            val filter = com.newoether.agora.sandbox.TerminalSecretFilter()
             val result = perform(name, arguments, ctx) { chunk ->
-                trySend(com.newoether.agora.tool.ToolExecutionEvent.OutputDelta(chunk))
+                val safe = filter.accept(chunk)
+                if (safe.isNotEmpty()) trySend(com.newoether.agora.tool.ToolExecutionEvent.OutputDelta(safe))
             }
+            val tail = filter.finish()
+            if (tail.isNotEmpty()) trySend(com.newoether.agora.tool.ToolExecutionEvent.OutputDelta(tail))
             send(com.newoether.agora.tool.ToolExecutionEvent.Completed(result))
         }
 
@@ -471,6 +475,7 @@ internal class DeveloperTools(
         }
         if (name == "project_command") {
             val command = args.getValue("command").jsonPrimitive.content
+            com.newoether.agora.sandbox.requireCredentialFreeCommand(command)
             val guard = if (projectGitMutation(command)) localGuard(id, ProjectPermissionAction.LOCAL_GIT) else null
             if (projectGitMutation(command) && guard == null) check(approveCommand(id, command)) { "User approval was not granted" }
             currentCoroutineContext().ensureActive()
