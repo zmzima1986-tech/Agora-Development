@@ -30,6 +30,7 @@ internal class ProjectPermissionStore(private val now: () -> Long = System::nano
         }
     }
     @Synchronized fun revoke(base: File, project: String) { leases.remove(key(base, project)) }
+    @Synchronized fun revokeAll(base: File) { leases.keys.removeAll { it.first == base.absolutePath } }
     @Synchronized fun current(base: File, project: String): ProjectPermissionLease? {
         val key = key(base, project)
         val lease = leases[key] ?: return null

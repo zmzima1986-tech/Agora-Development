@@ -55,7 +55,7 @@ internal fun ProjectPermissionsControl(base: File, id: String, client: ProjectGi
                         }
                     }
                     Text(stringResource(R.string.project_permissions_explanation))
-                    if (selected == ProjectPermissionMode.AUTONOMOUS) Text(
+                    if (selected != ProjectPermissionMode.MANUAL) Text(
                         stringResource(R.string.project_permissions_warning), color = MaterialTheme.colorScheme.error)
                     if (selected != ProjectPermissionMode.MANUAL && binding != null) {
                         Text(binding.repository)
@@ -68,7 +68,8 @@ internal fun ProjectPermissionsControl(base: File, id: String, client: ProjectGi
             },
             confirmButton = {
                 TextButton(enabled = selected == ProjectPermissionMode.MANUAL || validBranch, onClick = {
-                    if (isCurrent() && (selected == ProjectPermissionMode.MANUAL || client.permissionBinding() == binding)) {
+                    if (isCurrent() && (selected == ProjectPermissionMode.MANUAL ||
+                        (DeveloperWorkspaceMode.isEnabled(base) && client.permissionBinding() == binding))) {
                         val remote = if (selected != ProjectPermissionMode.MANUAL && binding != null && branch.isNotBlank())
                             ProjectRemoteScope(binding, validateGitHubBranch(branch)) else null
                         projectPermissions.set(base, id, selected, remote)

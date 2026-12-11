@@ -22,6 +22,7 @@ internal object DeveloperWorkspaceMode {
         try {
             tmp.toFile().writeText(if (enabled) "on" else "off")
             Files.move(tmp, File(base, NAME).toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            if (!enabled) projectPermissions.revokeAll(base)
         } finally { Files.deleteIfExists(tmp) }
     }
 }

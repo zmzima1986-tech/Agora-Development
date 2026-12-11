@@ -22,6 +22,18 @@ class DeveloperWorkspaceModeTest {
         assertEquals("keep", source.readText())
     }
 
+    @Test fun disconnectRevokesAllProjectGrants() {
+        val base = folder.newFolder()
+        val first = DEVELOPER_PREFIX + java.util.UUID.randomUUID()
+        val second = DEVELOPER_PREFIX + java.util.UUID.randomUUID()
+        projectPermissions.set(base, first, ProjectPermissionMode.TRUSTED)
+        projectPermissions.set(base, second, ProjectPermissionMode.AUTONOMOUS)
+        DeveloperWorkspaceMode.setEnabled(base, false)
+        DeveloperWorkspaceMode.setEnabled(base, true)
+        assertNull(projectPermissions.current(base, first))
+        assertNull(projectPermissions.current(base, second))
+    }
+
     @Test fun corruptStoredPreferenceFailsClosed() {
         val root = folder.newFolder()
         File(root, "developer-workspace-mode").writeText("invalid")
