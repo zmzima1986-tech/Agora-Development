@@ -25,7 +25,7 @@ internal class TerminalSecretFilter {
             while (i < text.length) {
                 val ch = text[i]
                 if (token) {
-                    if (ch.isLetterOrDigit() || ch in "_-") { i++; continue }
+                    if (ch.isLetterOrDigit() || ch in "_-.") { i++; continue }
                     token = false
                 }
                 val marker = prefixes.firstOrNull { text.startsWith(it, i) }
@@ -43,4 +43,10 @@ internal class TerminalSecretFilter {
     }
 
     fun finish() = pending.also { pending = "" }
+}
+
+/** For complete bounded text, including remote build logs; streaming jobs keep a filter per stream. */
+internal fun redactTerminalSecrets(text: String): String {
+    val filter = TerminalSecretFilter()
+    return filter.accept(text) + filter.finish()
 }

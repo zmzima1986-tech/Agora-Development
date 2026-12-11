@@ -326,6 +326,9 @@ internal object DiagnosticRedactor {
         setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
     )
     private val SECRET_TOKEN_PATTERNS = listOf(
+        // Both opaque and stateless GitHub installation credentials, including JWT separators.
+        Regex("""\bghs_[A-Za-z0-9_.-]+"""),
+        Regex("""\bgithub_pat_[A-Za-z0-9_]+"""),
         Regex("""\bsk-[A-Za-z0-9_-]{12,}\b"""),
         Regex("""\bAIza[A-Za-z0-9_-]{20,}\b"""),
         Regex("""\bgh[pousr]_[A-Za-z0-9]{20,}\b"""),

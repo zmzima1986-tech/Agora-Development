@@ -122,6 +122,13 @@ class DiagnosticRedactorTest {
     }
 
     @Test
+    fun `stateless installation token is redacted in full`() {
+        val token = "ghs_12345_" + "a".repeat(90) + "." + "b".repeat(100) + "." + "c".repeat(320)
+        val captured = DiagnosticRedactor.captureContent("before $token after")
+        assertEquals("before [REDACTED_SECRET] after", captured.value)
+    }
+
+    @Test
     fun `malformed urls fail closed`() {
         val url = DiagnosticRedactor.captureUrl(
             "not a valid url user:password",

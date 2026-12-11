@@ -350,7 +350,7 @@ internal class ProjectGitHubApi(private val token: String) {
             }
             val more = reader.read() != -1
             val raw = text.toString()
-            JSONObject().put("text", raw.replace(token, "[REDACTED]"))
+            JSONObject().put("text", com.newoether.agora.sandbox.redactTerminalSecrets(raw.replace(token, "[REDACTED]")))
                 .put("untrusted_log", true).apply {
                     if (more && offset + raw.length <= 8_000_000) put("next_offset", offset + raw.length)
                     else if (more) put("truncated", true)
