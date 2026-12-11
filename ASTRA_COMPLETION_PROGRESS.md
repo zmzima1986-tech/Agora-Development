@@ -17,3 +17,5 @@
 ### Локальная сборка по запросу модели
 
 Добавлен ProjectAndroidBuild.kt, изменены DeveloperTools.kt, DeveloperTaskProgress.kt и GenerationToolExecutor.kt. project_android environment проверяет наличие Java, wrapper, local.properties и каталогов SDK в госте. assemble запускает указанную задачу через Gradle wrapper в каталоге проекта. Используются исходные разрешения SHELL и диспетчер фоновых заданий, job_id, журнал, exit_code и остановка через project_terminal. Наличие файлов не доказывает совместимость SDK/NDK с ARM. Далее — проверка и сохранение выходного APK для пользователя. Gradle не запускался.
+
+При чтении исходника обнаружена ошибка экранирования shell-переменных в Kotlin-строке ProjectAndroidBuild.kt. Исправлена до передачи интегратору. Следом — локальный APK и экспорт.

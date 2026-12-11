@@ -15,13 +15,13 @@ internal object ProjectAndroidBuild {
     val environment: String = """
         |printf 'architecture='; uname -m || exit 1
         |for tool in java javac; do
-        |  if command -v "$tool" >/dev/null 2>&1; then printf '%s=present\n' "$tool"; else printf '%s=missing\n' "$tool"; fi
+        |  if command -v "${'$'}tool" >/dev/null 2>&1; then printf '%s=present\n' "${'$'}tool"; else printf '%s=missing\n' "${'$'}tool"; fi
         |done
         |for path in gradlew gradle/wrapper/gradle-wrapper.jar gradle/wrapper/gradle-wrapper.properties local.properties; do
-        |  if [ -f "$path" ]; then printf '%s=present\n' "$path"; else printf '%s=missing\n' "$path"; fi
+        |  if [ -f "${'$'}path" ]; then printf '%s=present\n' "${'$'}path"; else printf '%s=missing\n' "${'$'}path"; fi
         |done
-        |sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
-        |if [ -n "$sdk" ] && [ -d "$sdk/platforms" ] && [ -d "$sdk/build-tools" ]; then
+        |sdk="${'$'}{ANDROID_HOME:-${'$'}{ANDROID_SDK_ROOT:-}}"
+        |if [ -n "${'$'}sdk" ] && [ -d "${'$'}sdk/platforms" ] && [ -d "${'$'}sdk/build-tools" ]; then
         |  printf 'sdk_from_environment=present\n'
         |else
         |  printf 'sdk_from_environment=unconfirmed\n'
