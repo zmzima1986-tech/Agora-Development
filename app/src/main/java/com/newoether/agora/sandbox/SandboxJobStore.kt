@@ -37,6 +37,7 @@ internal class SandboxJobStore(
     private val directory: File,
     private val mutationMutex: Mutex,
     private val processBuilder: (String, String) -> ProcessBuilder,
+    private val projectRunner: ProjectJobRunner? = null,
     private val recoverProcess: suspend (SandboxProcessIdentity) -> Unit = {},
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -72,6 +73,9 @@ internal class SandboxJobStore(
         val outputBytes: Long = 0,
         val truncated: Boolean = false,
         val outputSlot: Int = 0,
+        val project: String? = null,
+        val agent: Boolean = false,
+        val pty: Boolean = false,
     )
 
     private suspend fun initialize() {
@@ -99,7 +103,9 @@ internal class SandboxJobStore(
     /** All rootfs writers must finish recovery before acquiring the mutation lock. */
     suspend fun recover() = withContext(Dispatchers.IO) { initialize() }
 
-    suspend fun start(command: String, workdir: String, timeoutMs: Int, description: String): String {
+    suspend fun start(command: String, workdir: String, timeoutMs: Int, description: String,
+        project: String? = null, agent: Boolean = false, pty: Boolean = false): String {
+        require(project == null || com.newoether.agora.developer.isDeveloperProject(project))
         currentCoroutineContext().ensureActive()
         require(command.isNotBlank() && '\u0000' !in command && command.toByteArray().size <= SHELL_COMMAND_MAX_BYTES)
         require('\u0000' !in workdir && workdir.toByteArray().size <= SHELL_WORKDIR_MAX_BYTES)
@@ -116,7 +122,8 @@ internal class SandboxJobStore(
                         "Sandbox already has $MAX_ACTIVE_JOBS active jobs or unpersisted results"
                     }
                     val entry = Entry(Record(UUID.randomUUID().toString(), command, description,
-                        workdir.ifBlank { "/home/agora" }, timeoutMs, now()), SandboxJobOutput())
+                        workdir.ifBlank { "/home/agora" }, timeoutMs, now(), project = project, agent = agent, pty = pty,
+                        state = if (project == null) "running" else "queued"), SandboxJobOutput())
                     persist(entry)
                     entries[entry.record.jobId] = entry
                     admitted = entry
@@ -128,7 +135,7 @@ internal class SandboxJobStore(
                         releasePersistedOutput(entry)
                     } }
                     execution.start()
-                    payload(entry).toString()
+                    payload(entry, summary = entry.record.project != null).toString()
                 }
             }
             currentCoroutineContext().ensureActive()
@@ -147,20 +154,27 @@ internal class SandboxJobStore(
             val result = mutationMutex.withLock {
                 currentCoroutineContext().ensureActive()
                 val record = synchronized(lock) { entry.record }
-                SandboxProcessRunner.execute(processBuilder(record.command, record.workdir), record.timeoutMs,
-                    onStarted = { process -> synchronized(lock) {
-                        entry.record = entry.record.copy(startedAt = now(), process = process)
-                        persist(entry)
-                    } },
-                    onOutput = { text -> synchronized(lock) {
-                        entry.output!!.append(text)
-                        if (System.nanoTime() - entry.checkpointNanos >= 1_000_000_000L) persist(entry)
-                    } })
+                val started: (SandboxProcessIdentity?) -> Unit = { process -> synchronized(lock) {
+                    entry.record = entry.record.copy(startedAt = now(), process = process,
+                        state = if (entry.record.state == "queued") "running" else entry.record.state)
+                    persist(entry)
+                } }
+                val filter = if (record.project != null) TerminalSecretFilter() else null
+                val output: (String) -> Unit = { text -> synchronized(lock) {
+                    entry.output!!.append(filter?.accept(text) ?: text)
+                    if (System.nanoTime() - entry.checkpointNanos >= 1_000_000_000L) persist(entry)
+                } }
+                try {
+                    if (record.project == null) SandboxProcessRunner.execute(processBuilder(record.command, record.workdir),
+                        record.timeoutMs, started, output)
+                    else requireNotNull(projectRunner).invoke(ProjectJobRun(record.project, record.jobId, record.command,
+                        record.timeoutMs, record.pty), started, output)
+                } finally { synchronized(lock) { filter?.let { entry.output!!.append(it.finish()) } } }
             }
             synchronized(lock) {
                 entry.record = entry.record.copy(
-                    state = if (entry.record.state == "stopping") "stopped" else if (result.exitCode == 0) "succeeded" else "failed",
-                    exitCode = result.exitCode, error = result.stderr.takeIf { it.isNotEmpty() },
+                    state = if (entry.record.state == "stopping") stoppedState(entry) else if (result.exitCode == 0) "succeeded" else "failed",
+                    exitCode = result.exitCode.takeIf { it >= 0 || entry.record.project == null }, error = result.stderr.takeIf { it.isNotEmpty() },
                     finishedAt = now(), process = null)
                 persist(entry)
             }
@@ -171,8 +185,10 @@ internal class SandboxJobStore(
         }
     }
 
+    private fun stoppedState(entry: Entry) = if (entry.record.project == null) "stopped" else "cancelled"
+
     private fun finish(entry: Entry, error: Throwable?) {
-        entry.record = entry.record.copy(state = if (error is CancellationException) "stopped" else "failed",
+        entry.record = entry.record.copy(state = if (error is CancellationException) stoppedState(entry) else "failed",
             error = if (error is CancellationException) "Stopped" else error?.message ?: "Execution did not start",
             finishedAt = now(), process = null)
         // Failures remain queryable without escaping an independent SupervisorJob as an uncaught error.
@@ -183,16 +199,16 @@ internal class SandboxJobStore(
         if (entry.record.state !in LIVE_STATES && entry.persistenceFailure == null) entry.output = null
     }
 
-    suspend fun get(jobId: String): String = withContext(Dispatchers.IO) {
+    suspend fun get(jobId: String, project: String? = null, agentOnly: Boolean = false): String = withContext(Dispatchers.IO) {
         initialize()
-        synchronized(lock) { payload(find(jobId)).toString() }
+        synchronized(lock) { payload(find(jobId, project, agentOnly), summary = project != null).toString() }
     }
 
-    suspend fun list(offset: Int, limit: Int): String = withContext(Dispatchers.IO) {
+    suspend fun list(offset: Int, limit: Int, project: String? = null, agentOnly: Boolean = false): String = withContext(Dispatchers.IO) {
         require(offset >= 0 && limit in 1..100)
         initialize()
         synchronized(lock) {
-            val records = entries.values.sortedByDescending { it.record.createdAt }
+            val records = entries.values.filter { it.record.project == project && (!agentOnly || it.record.agent) }.sortedByDescending { it.record.createdAt }
             val page = records.drop(offset).take(limit)
             buildJsonObject {
                 put("server", "Local Sandbox")
@@ -204,11 +220,31 @@ internal class SandboxJobStore(
         }
     }
 
-    suspend fun stop(jobId: String): String = withContext(Dispatchers.IO) {
+    suspend fun readProjectOutput(project: String, jobId: String, offset: Long, limit: Int, agentOnly: Boolean = false): String =
+        withContext(Dispatchers.IO) {
+            initialize()
+            synchronized(lock) {
+                val entry = find(jobId, project, agentOnly)
+                val ring = entry.output
+                if (ring != null) projectOutputPage(ring.totalBytes, ring.retainedBytes, offset, limit, ring::slice)
+                else {
+                    val file = outputFile(entry.record)
+                    require(file.isFile && file.length() <= SHELL_COMMAND_OUTPUT_MAX_BYTES)
+                    projectOutputPage(entry.record.outputBytes, file.length().toInt(), offset, limit) { start, count ->
+                        java.io.RandomAccessFile(file, "r").use { reader ->
+                            reader.seek(start.toLong())
+                            ByteArray(count).also { reader.readFully(it) }
+                        }
+                    }
+                }
+            }
+        }
+
+    suspend fun stop(jobId: String, project: String? = null, agent: Boolean = false): String = withContext(Dispatchers.IO) {
         initialize()
-        val entry = synchronized(lock) { find(jobId) }
+        val entry = synchronized(lock) { find(jobId, project).also { require(!agent || it.record.agent) { "Job belongs to the user" } } }
         stopEntry(entry)
-        synchronized(lock) { payload(entry).toString() }
+        synchronized(lock) { payload(entry, summary = entry.record.project != null).toString() }
     }
 
     private suspend fun stopEntry(entry: Entry) {
@@ -236,7 +272,7 @@ internal class SandboxJobStore(
                 persist(entry)
                 releasePersistedOutput(entry)
             }
-            payload(entry).toString()
+            payload(entry, summary = entry.record.project != null).toString()
         }
     }
 
@@ -279,7 +315,8 @@ internal class SandboxJobStore(
         }
     }
 
-    private fun find(jobId: String): Entry = entries[jobId] ?: error("Unknown sandbox job: $jobId")
+    private fun find(jobId: String, project: String? = null, agentOnly: Boolean = false): Entry =
+        entries[jobId]?.takeIf { it.record.project == project && (!agentOnly || it.record.agent) } ?: error("Unknown job in this workspace")
 
     private fun persist(entry: Entry) {
         try {
@@ -331,6 +368,11 @@ internal class SandboxJobStore(
     private fun payload(entry: Entry, summary: Boolean = false) = buildJsonObject {
         val record = entry.record
         put("job_id", record.jobId)
+        if (record.project != null) {
+            put("project", record.project)
+            put("owner", if (record.agent) "agent" else "user")
+            put("pty", record.pty)
+        }
         put("server", "Local Sandbox")
         put("command", if (summary) record.command.take(256) else record.command)
         put("description", if (summary) record.description.take(256) else record.description)
@@ -356,7 +398,7 @@ internal class SandboxJobStore(
         const val MAX_RUNTIME_MS = 86_400_000
         private const val MAX_ACTIVE_JOBS = 16
         private const val MAX_METADATA_BYTES = 1_048_576L
-        private val LIVE_STATES = setOf("running", "stopping", "settling")
+        private val LIVE_STATES = setOf("queued", "running", "stopping", "settling")
         private fun now() = System.currentTimeMillis()
     }
 }
@@ -394,11 +436,20 @@ internal class SandboxJobOutput(initial: String = "", total: Long = 0) {
         size += incoming.size
     }
 
+    val retainedBytes: Int get() = size
+
+    fun slice(offset: Int, count: Int): ByteArray {
+        require(offset >= 0 && count in 0..size && offset <= size - count)
+        val index = (start + offset) % bytes.size
+        val first = minOf(count, bytes.size - index)
+        return ByteArray(count).also { result ->
+            bytes.copyInto(result, 0, index, index + first)
+            bytes.copyInto(result, first, 0, count - first)
+        }
+    }
+
     private fun textBytes(): ByteArray {
-        val result = ByteArray(size)
-        val first = minOf(size, bytes.size - start)
-        bytes.copyInto(result, 0, start, start + first)
-        bytes.copyInto(result, first, 0, size - first)
+        val result = slice(0, size)
         var skip = 0
         while (skip < result.size && result[skip].toInt() and 0xc0 == 0x80) skip++
         return if (skip == 0) result else result.copyOfRange(skip, result.size)

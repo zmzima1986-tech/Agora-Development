@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_terminal_unavailable">Project terminal requires the F-Droid build with Linux.</string>
+    <string name="project_terminal_install">Install Linux in sandbox settings to start commands.</string>
+    <string name="project_terminal_history">Terminal job history</string>
+    <string name="project_terminal_newer">Newer</string>
+    <string name="project_terminal_older">Older</string>
+    <string name="project_terminal_interrupted">Interrupted</string>
+    <string name="project_terminal_stopping">Stopping</string>
+    <string name="project_terminal_agent">Agent</string>
+    <string name="project_terminal_user">User</string>
+    <string name="project_terminal_log_range">Merged stdout/stderr: bytes %1$d–%2$d of %3$d</string>
+    <string name="project_terminal_dropped">Unavailable earlier bytes: %1$d</string>
+    <string name="project_terminal_input">Terminal input</string>
+    <string name="project_terminal_send">Send</string>
+    <string name="project_terminal_resize">PTY size</string>
+    <string name="project_terminal_rows">Rows</string>
+    <string name="project_terminal_cols">Columns</string>
+    <string name="project_terminal_waiting_pty">Waiting for a verified interactive terminal (requires guest Python 3).</string>
+    <string name="project_terminal_minutes">Minutes</string>
+</resources>

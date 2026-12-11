@@ -70,6 +70,7 @@ fun DeveloperWorkspaceScreen(
     onReturnToChat: () -> Unit,
     modifier: Modifier = Modifier,
     navigationEnabled: Boolean = true,
+    terminalContent: (@Composable () -> Unit)? = null,
 ) {
     val current = snapshot.forOwner(owner)
     var selectedName by rememberSaveable(owner) { mutableStateOf(WorkspaceTab.TERMINAL.name) }
@@ -165,8 +166,8 @@ fun DeveloperWorkspaceScreen(
                     WorkspaceNotice(stringResource(R.string.agora_ws_disconnected))
                 } else {
                     when (tab) {
-                        WorkspaceTab.TERMINAL -> ReadPanel(current.terminal) {
-                            TerminalPanel(owner, it, actions)
+                        WorkspaceTab.TERMINAL -> if (terminalContent != null) terminalContent() else {
+                            ReadPanel(current.terminal) { TerminalPanel(owner, it, actions) }
                         }
                         WorkspaceTab.GITHUB -> ReadPanel(current.git) { GitPanel(it) }
                         WorkspaceTab.FILES -> ReadPanel(current.files) { FilesPanel(owner, it, actions.openFile) }

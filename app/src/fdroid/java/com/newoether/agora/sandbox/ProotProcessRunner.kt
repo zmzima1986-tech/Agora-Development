@@ -33,6 +33,8 @@ internal class ProotProcessRunner(
         arguments += listOf("-w", workdir.ifBlank { home }, "-0", "--link2symlink", "--kill-on-exit", "-L",
             "/bin/sh", "-c", command)
         return ProcessBuilder(arguments).redirectErrorStream(true).apply {
+            if (project != null) environment().keys.retainAll(setOf("ANDROID_ROOT", "ANDROID_DATA",
+                "ANDROID_RUNTIME_ROOT", "ANDROID_ART_ROOT", "ANDROID_I18N_ROOT", "ANDROID_TZDATA_ROOT", "LANG"))
             environment()["LD_LIBRARY_PATH"] = "${tallocDir.absolutePath}:$libraryDir"
             environment()["PROOT_LOADER"] = "$libraryDir/libproot_loader.so"
             environment()["PROOT_TMP_DIR"] = tmpDir.absolutePath

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_terminal_unavailable">Проектный терминал требует F-Droid-версию с Linux.</string>
+    <string name="project_terminal_install">Для запуска команд установите Linux в настройках песочницы.</string>
+    <string name="project_terminal_history">История заданий терминала</string>
+    <string name="project_terminal_newer">Новее</string>
+    <string name="project_terminal_older">Ранее</string>
+    <string name="project_terminal_interrupted">Прервано</string>
+    <string name="project_terminal_stopping">Остановка</string>
+    <string name="project_terminal_agent">Агент</string>
+    <string name="project_terminal_user">Пользователь</string>
+    <string name="project_terminal_log_range">Общий stdout/stderr: байты %1$d–%2$d из %3$d</string>
+    <string name="project_terminal_dropped">Ранние недоступные байты: %1$d</string>
+    <string name="project_terminal_input">Ввод терминала</string>
+    <string name="project_terminal_send">Отправить</string>
+    <string name="project_terminal_resize">Размер PTY</string>
+    <string name="project_terminal_rows">Строки</string>
+    <string name="project_terminal_cols">Столбцы</string>
+    <string name="project_terminal_waiting_pty">Ожидание подтверждения PTY (нужен Python 3 в гостевом Linux).</string>
+    <string name="project_terminal_minutes">Минуты</string>
+</resources>

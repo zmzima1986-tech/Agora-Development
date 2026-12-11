@@ -37,11 +37,6 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
             var editor by remember { mutableStateOf<String?>(null) }
             var refresh by remember { mutableIntStateOf(0) }
             var files by remember { mutableStateOf<WorkspaceRead<List<WorkspaceFile>>>(WorkspaceRead.Loading) }
-            var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-            var runId by remember { mutableStateOf<String?>(null) }
-            var live by remember { mutableStateOf("") }
-            val running = runId != null
-            var output by remember { mutableStateOf(emptyList<WorkspaceOutput>()) }
             val scope = rememberCoroutineScope()
             LaunchedEffect(directory, refresh) {
                 files = WorkspaceRead.Loading
@@ -100,18 +95,7 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
                 isCurrent = { vm.currentConversationId.value == project.id },
                 onApplied = { refresh++; scope.launch { loadGit() } },
                 close = { gitDialog = false })
-            val messages by vm.messages.collectAsState()
-            val loaded by vm.loadedMessagesConversationId.collectAsState()
-            val agentOutput = remember(messages, loaded, project.id) {
-                if (loaded != project.id) emptyList() else messages.takeLast(80).flatMap { message ->
-                    val segments = message.segments.orEmpty().filter { it.toolName in setOf("project_command", "project_shell") }
-                    val calls = if (segments.isNotEmpty()) segments.map { it.toolResult } else
-                        listOfNotNull(message.toolCall?.takeIf { it.toolName in setOf("project_command", "project_shell") }?.result)
-                    calls.filterNotNull().map { WorkspaceOutput(WorkspaceOutputKind.INFO, it.takeLast(8192)) }
-                }.takeLast(16)
-            }
-            val snapshot = WorkspaceSnapshot(owner, project.title,
-                git = git, build = build, terminal = WorkspaceRead.Ready(WorkspaceTerminal(agentOutput + output + if (live.isEmpty()) emptyList() else listOf(WorkspaceOutput(WorkspaceOutputKind.STDOUT, live)), !running, runId)), files = files,
+            val snapshot = WorkspaceSnapshot(owner, project.title, git = git, build = build, files = files,
                 tasks = tasks?.let { items -> WorkspaceRead.Ready(items.mapIndexed { i, task ->
                     WorkspaceTask(i.toString(), task.content, when (task.status) {
                         "completed" -> WorkspaceRunStatus.SUCCEEDED
@@ -163,7 +147,6 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
                         else -> refresh++
                     }
                 } },
-                stopRun = { target, token -> if (owner == target && runId == token) job?.cancel() },
                 openFile = { target, name ->
                     if (target == owner && vm.currentConversationId.value == project.id) {
                         val path = if (directory.isEmpty()) name else "$directory/$name"
@@ -173,35 +156,18 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
                             else -> editor = path
                         }
                     }
-                }, submitCommand = { target, command ->
-                    if (target != owner || running || vm.currentConversationId.value != project.id) false else {
-                        runId = java.util.UUID.randomUUID().toString()
-                        live = ""
-                        output = (output + WorkspaceOutput(WorkspaceOutputKind.COMMAND, command)).takeLast(20)
-                        job = scope.launch {
-                            val updates = kotlinx.coroutines.channels.Channel<String>(16)
-                            val reader = launch { for (chunk in updates) live = (live + chunk).takeLast(8192) }
-                            try {
-                                val manager = context.requireContainer().sandboxManagerFactory?.create()
-                                val result = if (manager?.isAvailableSync() == true) {
-                                    validateProjectShell(command, 120_000)
-                                    manager.executeProjectShell(project.id, command, 120_000) { updates.trySend(it) }
-                                } else runProjectCommand(context.noBackupFilesDir, project.id, command, manager) { updates.trySend(it) }
-                                output += WorkspaceOutput(if (result.exitCode == 0) WorkspaceOutputKind.STDOUT else WorkspaceOutputKind.STDERR,
-                                    listOf(result.stdout, result.stderr, "exit ${result.exitCode}").filter { it.isNotBlank() }.joinToString("\n"))
-                            } catch (e: CancellationException) { throw e }
-                            catch (e: Exception) { output += WorkspaceOutput(WorkspaceOutputKind.STDERR, e.message.orEmpty()) }
-                            finally { updates.close(); reader.cancel(); live = ""; runId = null }
-                        }
-                        true
-                    }
                 })
             if (downloading) LinearProgressIndicator(Modifier.fillMaxWidth())
             artifactError?.let { error ->
                 AlertDialog(onDismissRequest = { artifactError = null }, text = { Text(error) },
                     confirmButton = { TextButton(onClick = { artifactError = null }) { Text("OK") } })
             }
-            DeveloperWorkspaceScreen(owner, snapshot, actions, back)
+            val factory = context.requireContainer().sandboxManagerFactory
+            val manager = remember(factory) { factory?.takeIf { it.isAvailable() }?.create() }
+            DeveloperWorkspaceScreen(owner, snapshot, actions, back, terminalContent = {
+                ProjectTerminalPanel(project.id, manager, refresh,
+                    isCurrent = { vm.currentConversationId.value == project.id })
+            })
             editor?.let { path -> ProjectEditor(store, path, false, { editor = null }, { editor = null; refresh++ }) }
         }
     }
