@@ -13,7 +13,7 @@ internal class ProotProcessRunner(
     private val homeMountDir: File,
     private val sharedStorageHostDir: () -> File?,
 ) {
-    fun builder(command: String, workdir: String, project: File? = null): ProcessBuilder {
+    fun builder(command: String, workdir: String, project: File? = null, transfer: File? = null): ProcessBuilder {
         val home = "/home/agora"
         // Preserve native library extraction before constructing the executable command.
         try { System.loadLibrary("agora_proot") } catch (_: Throwable) {}
@@ -28,6 +28,7 @@ internal class ProotProcessRunner(
             "--bind=/dev", "--bind=/proc", "--bind=/sys", "--bind=/dev/urandom:/dev/random",
             "--bind=${(project ?: homeMountDir).absolutePath}:$home",
         )
+        transfer?.let { arguments += "--bind=${it.absolutePath}:/mnt/agora-wire" }
         if (project == null) sharedStorageHostDir()?.let { arguments += "--bind=${it.absolutePath}:/mnt/shared" }
         arguments += listOf("-w", workdir.ifBlank { home }, "-0", "--link2symlink", "--kill-on-exit", "-L",
             "/bin/sh", "-c", command)

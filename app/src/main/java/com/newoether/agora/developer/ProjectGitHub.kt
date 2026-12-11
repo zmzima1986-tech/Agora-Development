@@ -37,7 +37,7 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
 
     suspend fun perform(
         action: String, branch: String = "", expectedId: Long? = null,
-        options: GitHubOptions = GitHubOptions(),
+        options: GitHubOptions = GitHubOptions(), sandbox: com.newoether.agora.sandbox.SandboxManager? = null,
     ): String = withContext(Dispatchers.IO) {
         val record = synchronized(ProjectGitHub::class.java) { JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8)) }
         val repo = record.getString("repo")
@@ -69,6 +69,11 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
             }
             "branches", "workflows", "runs", "jobs", "artifacts", "logs", "remote_read" ->
                 api.inspect(repo, action, options).toString()
+            "clone" -> {
+                require(expectedId == actual) { "Repository changed after approval" }
+                ProjectGitTransfer(base, id, requireNotNull(sandbox) { "F-Droid Linux required" }, repo, token)
+                    .clone(options.branch, options.sha).toString()
+            }
             "import_snapshot" -> {
                 require(expectedId == actual) { "Repository changed after approval" }
                 kotlinx.coroutines.runInterruptible(Dispatchers.IO) {

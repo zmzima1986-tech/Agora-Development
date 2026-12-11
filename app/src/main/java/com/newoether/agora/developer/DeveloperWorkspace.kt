@@ -44,6 +44,17 @@ internal class DeveloperWorkspace(base: File, id: String) {
 
     internal fun linuxDirectory(): File = synchronized(lock) { resolve("", allowRoot = true).toFile() }
 
+    internal fun requireEmptyForClone() = synchronized(lock) {
+        val dir = resolve("", allowRoot = true)
+        check(Files.newDirectoryStream(dir).use { !it.iterator().hasNext() }) { "Clone requires an empty project" }
+    }
+
+    internal fun publishClone(staged: File) = synchronized(lock) {
+        requireEmptyForClone()
+        Files.move(staged.toPath(), root, ATOMIC_MOVE, REPLACE_EXISTING)
+        Unit
+    }
+
     private fun validateParts(name: String): List<String> {
         require(name.length <= 512 && name.none { it.isISOControl() || it == '\\' }) { "Invalid path" }
         val parts = name.split('/')

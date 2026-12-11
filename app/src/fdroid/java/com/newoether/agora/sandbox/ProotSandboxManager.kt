@@ -398,6 +398,22 @@ class ProotSandboxManager internal constructor(
         }
     }
 
+    override suspend fun projectGitStep(projectId: String, stage: File, clone: Boolean, script: String): Unit =
+        withContext(Dispatchers.IO) {
+            val workspace = com.newoether.agora.developer.DeveloperWorkspace(context.noBackupFilesDir, projectId)
+            val parent = File(context.noBackupFilesDir, "developer-git-transfer/$projectId")
+            require(stage.canonicalFile == stage.absoluteFile && stage.parentFile == parent && stage.isDirectory)
+            shellJobs.recover()
+            mutationMutex.withLock {
+                check(prepareAvailability()) { "Linux is unavailable" }
+                val dir = if (clone) File(stage, "checkout").also { check(it.mkdir()) } else workspace.linuxDirectory()
+                val result = SandboxProcessRunner.execute(runner().builder(script, homeMountPath, dir, stage), 120000)
+                check(result.exitCode == 0) { "Local Git operation failed (exit ${result.exitCode}): ${result.stdout.takeLast(1200)}" }
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                if (clone) workspace.publishClone(dir)
+            }
+        }
+
     override suspend fun executeProjectCommand(
         projectId: String, command: String, onOutput: ((String) -> Unit)?,
     ): SandboxManager.SandboxResult = withContext(Dispatchers.IO) {

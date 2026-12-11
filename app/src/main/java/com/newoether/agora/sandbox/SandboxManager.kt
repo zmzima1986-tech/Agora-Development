@@ -90,6 +90,9 @@ interface SandboxManager {
         timeoutMs: Int = 30000
     ): SandboxResult
 
+    suspend fun projectGitStep(projectId: String, stage: java.io.File, clone: Boolean, script: String): Unit =
+        throw UnsupportedOperationException("Git transport requires the F-Droid Linux sandbox")
+
     suspend fun executeProjectCommand(
         projectId: String, command: String, onOutput: ((String) -> Unit)? = null,
     ): SandboxResult = throw UnsupportedOperationException("Linux is unavailable in this build")
