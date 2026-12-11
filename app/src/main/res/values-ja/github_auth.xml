@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_sign_in">GitHub でログイン</string>
+    <string name="github_auth_code">このコードを GitHub に入力してアクセスを承認してください。</string>
+    <string name="github_auth_open">コードをコピーして GitHub を開く</string>
+    <string name="github_auth_template">権限設定済みトークンを作成</string>
+    <string name="github_auth_template_help">GitHub で対象リポジトリのみを選び、トークンを作成してここに貼り付けてください。権限は入力済みです。</string>
+    <string name="github_auth_repositories">リポジトリ一覧</string>
+    <string name="github_auth_failed">GitHub に接続できません。アクセス権、ネットワーク、アプリ登録を確認して再試行してください。</string>
+</resources>

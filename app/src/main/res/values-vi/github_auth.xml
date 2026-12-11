@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_sign_in">Đăng nhập bằng GitHub</string>
+    <string name="github_auth_code">Sao chép mã này vào GitHub và cho phép truy cập.</string>
+    <string name="github_auth_open">Sao chép mã và mở GitHub</string>
+    <string name="github_auth_template">Tạo mã truy cập với quyền điền sẵn</string>
+    <string name="github_auth_template_help">Chỉ chọn kho của bạn trên GitHub, tạo mã và dán vào đây. Các quyền đã được điền sẵn.</string>
+    <string name="github_auth_repositories">Liệt kê kho</string>
+    <string name="github_auth_failed">Kết nối GitHub thất bại. Kiểm tra quyền truy cập, mạng hoặc đăng ký ứng dụng rồi thử lại.</string>
+</resources>

@@ -21,6 +21,7 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
     suspend fun bind(repository: String, token: String) = withContext(Dispatchers.IO) {
         require(slug.matches(repository) && repository.substringAfter('/') !in setOf(".", ".."))
         require(token.isNotBlank() && token.length <= 512 && token.none(Char::isWhitespace))
+        ProjectGitHubApi(token).account() // Reject invalid credentials even for public repositories.
         val meta = request(repository, "", token)
         require(meta.getString("full_name").equals(repository, true))
         val encrypted = synchronized(SecretCrypto) { SecretCrypto.encrypt(token) }

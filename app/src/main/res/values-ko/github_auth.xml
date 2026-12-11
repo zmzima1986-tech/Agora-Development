@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_sign_in">GitHub로 로그인</string>
+    <string name="github_auth_code">이 코드를 GitHub에 입력하고 접근을 승인하세요.</string>
+    <string name="github_auth_open">코드 복사 및 GitHub 열기</string>
+    <string name="github_auth_template">권한이 미리 설정된 토큰 생성</string>
+    <string name="github_auth_template_help">GitHub에서 해당 저장소만 선택하고 토큰을 생성하여 여기에 붙여넣으세요. 권한은 미리 설정됩니다.</string>
+    <string name="github_auth_repositories">저장소 목록</string>
+    <string name="github_auth_failed">GitHub 연결 실패. 접근 권한, 네트워크 또는 앱 등록을 확인하고 다시 시도하세요.</string>
+</resources>

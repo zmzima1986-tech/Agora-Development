@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_sign_in">Se connecter avec GitHub</string>
+    <string name="github_auth_code">Copiez ce code dans GitHub et autorisez l’accès.</string>
+    <string name="github_auth_open">Copier le code et ouvrir GitHub</string>
+    <string name="github_auth_template">Créer un jeton avec autorisations préremplies</string>
+    <string name="github_auth_template_help">Sélectionnez uniquement votre dépôt sur GitHub, créez le jeton et collez-le ici. Les autorisations sont préremplies.</string>
+    <string name="github_auth_repositories">Afficher les dépôts</string>
+    <string name="github_auth_failed">Connexion à GitHub impossible. Vérifiez l’accès, le réseau ou l’enregistrement de l’application et réessayez.</string>
+</resources>

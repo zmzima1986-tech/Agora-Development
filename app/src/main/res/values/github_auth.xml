@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_sign_in">Sign in with GitHub</string>
+    <string name="github_auth_code">Copy this code to GitHub and approve access.</string>
+    <string name="github_auth_open">Copy code and open GitHub</string>
+    <string name="github_auth_template">Create token with permissions filled in</string>
+    <string name="github_auth_template_help">Select only your repository on GitHub, generate the token and paste it here. Required permissions are prefilled.</string>
+    <string name="github_auth_repositories">List repositories</string>
+    <string name="github_auth_failed">GitHub connection failed. Check access, network or app registration and try again.</string>
+</resources>

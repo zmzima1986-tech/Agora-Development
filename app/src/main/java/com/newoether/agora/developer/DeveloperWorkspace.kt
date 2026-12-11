@@ -215,6 +215,20 @@ internal class DeveloperWorkspace(base: File, id: String) {
         ProjectSearch(hits, children, skipped, if (entries.size > 8) offset + 8 else null)
     }
 
+    /** Reject stale or malformed revisions before prompting the owner; write checks again. */
+    fun checkWriteRevision(name: String, expected: String) = synchronized(lock) {
+        requireEditable()
+        requireWriteRevision(resolve(name), expected)
+    }
+
+    private fun requireWriteRevision(path: java.nio.file.Path, expected: String) {
+        val actual = if (Files.exists(path, NOFOLLOW_LINKS)) hash(fileBytes(path)) else "new"
+        check(actual == expected) {
+            if (actual == "new") "File does not exist. Retry project_write with expected=new."
+            else "File exists or changed. Call project_read and use its returned revision."
+        }
+    }
+
     fun write(name: String, text: String, expected: String): String = synchronized(lock) {
         requireEditable()
         val bytes = text.toByteArray()
@@ -222,8 +236,7 @@ internal class DeveloperWorkspace(base: File, id: String) {
             "Expected UTF-8 text up to 256 KiB"
         }
         val path = resolve(name)
-        val actual = if (Files.exists(path, NOFOLLOW_LINKS)) hash(fileBytes(path)) else "new"
-        check(actual == expected) { "File changed. Read the current version before saving." }
+        requireWriteRevision(path, expected)
         Files.createDirectories(path.parent)
         val temporary = Files.createTempFile(path.parent, ".agora-", ".tmp")
         try {

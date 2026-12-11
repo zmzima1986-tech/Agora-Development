@@ -165,6 +165,7 @@ internal class DeveloperTools(
             val text = args.getValue("text").jsonPrimitive.content
             val expected = args.getValue("expected").jsonPrimitive.content
             require(text.toByteArray().size <= DeveloperWorkspace.MAX_BYTES)
+            runInterruptible(Dispatchers.IO) { workspace.checkWriteRevision(path, expected) }
             val guard = localGuard(id, ProjectPermissionAction.WRITE)
             if (guard == null) check(approve(id, path, text)) { "User approval was not granted" }
             currentCoroutineContext().ensureActive()

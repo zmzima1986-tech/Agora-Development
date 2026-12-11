@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_sign_in">تسجيل الدخول باستخدام GitHub</string>
+    <string name="github_auth_code">انسخ هذا الرمز إلى GitHub ووافق على الوصول.</string>
+    <string name="github_auth_open">نسخ الرمز وفتح GitHub</string>
+    <string name="github_auth_template">إنشاء رمز بأذونات جاهزة</string>
+    <string name="github_auth_template_help">اختر مستودعك فقط على GitHub، وأنشئ الرمز والصقه هنا. الأذونات المطلوبة محددة مسبقًا.</string>
+    <string name="github_auth_repositories">عرض المستودعات</string>
+    <string name="github_auth_failed">تعذر الاتصال بـ GitHub. تحقق من الوصول والشبكة وتسجيل التطبيق وحاول مجددًا.</string>
+</resources>

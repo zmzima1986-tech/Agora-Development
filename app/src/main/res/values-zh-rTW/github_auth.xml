@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_sign_in">使用 GitHub 登入</string>
+    <string name="github_auth_code">將此代碼輸入 GitHub 並核准存取。</string>
+    <string name="github_auth_open">複製代碼並開啟 GitHub</string>
+    <string name="github_auth_template">建立預填權限的權杖</string>
+    <string name="github_auth_template_help">在 GitHub 上僅選擇所需儲存庫，產生權杖並貼到此處。權限已預填。</string>
+    <string name="github_auth_repositories">列出儲存庫</string>
+    <string name="github_auth_failed">GitHub 連線失敗。請檢查存取權、網路或應用程式註冊後重試。</string>
+</resources>

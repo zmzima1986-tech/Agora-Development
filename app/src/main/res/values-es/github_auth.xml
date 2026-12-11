@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_sign_in">Iniciar sesión con GitHub</string>
+    <string name="github_auth_code">Copia este código en GitHub y autoriza el acceso.</string>
+    <string name="github_auth_open">Copiar código y abrir GitHub</string>
+    <string name="github_auth_template">Crear token con permisos predefinidos</string>
+    <string name="github_auth_template_help">Selecciona solo tu repositorio en GitHub, genera el token y pégalo aquí. Los permisos ya están configurados.</string>
+    <string name="github_auth_repositories">Mostrar repositorios</string>
+    <string name="github_auth_failed">No se pudo conectar con GitHub. Comprueba el acceso, la red o el registro de la aplicación e inténtalo de nuevo.</string>
+</resources>

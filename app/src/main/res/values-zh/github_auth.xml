@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_sign_in">使用 GitHub 登录</string>
+    <string name="github_auth_code">将此代码输入 GitHub 并批准访问。</string>
+    <string name="github_auth_open">复制代码并打开 GitHub</string>
+    <string name="github_auth_template">创建预填权限的令牌</string>
+    <string name="github_auth_template_help">在 GitHub 上仅选择所需仓库，生成令牌并粘贴到此处。权限已预填。</string>
+    <string name="github_auth_repositories">列出仓库</string>
+    <string name="github_auth_failed">GitHub 连接失败。请检查访问权限、网络或应用注册后重试。</string>
+</resources>

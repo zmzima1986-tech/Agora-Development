@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_sign_in">Войти через GitHub</string>
+    <string name="github_auth_code">Подтвердите доступ на GitHub с этим кодом.</string>
+    <string name="github_auth_open">Скопировать код и открыть GitHub</string>
+    <string name="github_auth_template">Создать ключ с готовыми правами</string>
+    <string name="github_auth_template_help">На GitHub выберите только нужный репозиторий, создайте ключ и вставьте сюда. Права уже заполнены.</string>
+    <string name="github_auth_repositories">Показать репозитории</string>
+    <string name="github_auth_failed">Не удалось подключить GitHub. Проверьте доступ, сеть или регистрацию приложения и повторите.</string>
+</resources>
