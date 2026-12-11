@@ -438,8 +438,168 @@ class ProotSandboxManager internal constructor(
                         set -eu
                         export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1
                         git -c core.hooksPath=/dev/null -c core.fsmonitor=false cat-file -e 'HEAD^{commit}'
-                        git -c core.hooksPath=/dev/null -c core.fsmonitor=false fsck --connectivity-only --no-dangling
-                        git -c core.hooksPath=/dev/null -c core.fsmonitor=false status --porcelain
+                        git -c core.hooksPath=/dev/null -c core.fsmonitor=false fsck --full --no-dangling
+                        dirty=$(git -c core.hooksPath=/dev/null -c core.fsmonitor=false status --porcelain --untracked-files=all --ignore-submodules=none)
+                        test -z "${'
+                    """.trimIndent()
+                    val published = SandboxProcessRunner.execute(
+                        runner().builder(verify, homeMountPath, workspace.linuxDirectory()), 120000)
+                    check(published.exitCode == 0) { "Clone files retained, but published Git verification failed (exit ${published.exitCode})" }
+                }
+            }
+        }
+
+    override suspend fun executeProjectCommand(
+        projectId: String, command: String, onOutput: ((String) -> Unit)?,
+    ): SandboxManager.SandboxResult = withContext(Dispatchers.IO) {
+        val trusted = requireNotNull(com.newoether.agora.developer.projectLinuxCommand(command))
+        val root = com.newoether.agora.developer.DeveloperWorkspace(context.noBackupFilesDir, projectId).linuxDirectory()
+        shellJobs.recover()
+        mutationMutex.withLock {
+            check(prepareAvailability()) { "Install Linux in Agora sandbox settings first." }
+            SandboxProcessRunner.execute(runner().builder(trusted, homeMountPath, root), 30000, onOutput = onOutput)
+        }
+    }
+
+    override suspend fun executeProjectShell(
+        projectId: String, command: String, timeoutMs: Int, onOutput: ((String) -> Unit)?,
+    ): SandboxManager.SandboxResult = withContext(Dispatchers.IO) {
+        com.newoether.agora.developer.validateProjectShell(command, timeoutMs)
+        val root = com.newoether.agora.developer.DeveloperWorkspace(context.noBackupFilesDir, projectId).linuxDirectory()
+        shellJobs.recover()
+        mutationMutex.withLock {
+            check(prepareAvailability()) { "Install Linux in Agora sandbox settings first." }
+            SandboxProcessRunner.execute(runner().builder(command, homeMountPath, root), timeoutMs, onOutput = onOutput)
+        }
+    }
+
+    override suspend fun startProjectJob(project: String, command: String, timeoutMs: Int, agent: Boolean, pty: Boolean) =
+        withContext(Dispatchers.IO) {
+            require(com.newoether.agora.developer.isDeveloperProject(project))
+            check(isAvailableSync()) { "Install Linux in the F-Droid sandbox settings" }
+            require(!agent || !pty) { "Interactive input is reserved for the user" }
+            validateTerminalRequest(command, timeoutMs)
+            shellJobs.start(command, homeMountPath, timeoutMs, "", project, agent, pty)
+        }
+    override suspend fun projectJobs(project: String, offset: Int, limit: Int, agentOnly: Boolean) = shellJobs.list(offset, limit, project, agentOnly)
+    override suspend fun projectJob(project: String, job: String, agentOnly: Boolean) =
+        org.json.JSONObject(shellJobs.get(job, project, agentOnly)).put("pty_ready", projectPty.ready(project, job)).toString()
+    override suspend fun projectJobOutput(project: String, job: String, offset: Long, limit: Int, agentOnly: Boolean) =
+        shellJobs.readProjectOutput(project, job, offset, limit, agentOnly)
+    override suspend fun writeProjectPty(project: String, job: String, text: String) = projectPty.input(project, job, text)
+    override suspend fun resizeProjectPty(project: String, job: String, rows: Int, cols: Int) =
+        projectPty.resize(project, job, rows, cols)
+    override suspend fun stopProjectJob(project: String, job: String, agent: Boolean) = shellJobs.stop(job, project, agent)
+
+    override suspend fun startJob(command: String, workdir: String, timeoutMs: Int, description: String): String {
+        check(isAvailableSync()) { "Sandbox not installed" }
+        return shellJobs.start(command, workdir, timeoutMs, description)
+    }
+    override suspend fun listJobs(offset: Int, limit: Int): String = shellJobs.list(offset, limit)
+    override suspend fun getJob(jobId: String): String = shellJobs.get(jobId)
+    override suspend fun stopJob(jobId: String): String = shellJobs.stop(jobId)
+    override suspend fun acknowledgeJob(jobId: String): String = shellJobs.acknowledge(jobId)
+
+    override suspend fun executeCommand(command: String, workdir: String, timeoutMs: Int): SandboxManager.SandboxResult =
+        withContext(Dispatchers.IO) {
+            shellJobs.recover()
+            mutationMutex.withLock {
+                if (!prepareAvailability()) return@withLock SandboxManager.SandboxResult("", "Sandbox not installed", -1)
+                executeRaw(command, workdir.ifBlank { homeMountPath }, timeoutMs)
+            }
+        }
+
+    override suspend fun fileRead(path: String, offset: Long, limit: Long): ShellFileReadResult =
+        resolver().fileRead(path, offset, limit)
+
+    override suspend fun fileWrite(path: String, content: String, expectedSha256: String): String? {
+        shellJobs.recover()
+        return mutationMutex.withLock {
+            resolver().fileWrite(path, content, expectedSha256)
+        }
+    }
+
+    override suspend fun fileGlob(pattern: String, basePath: String, depth: Int?): Pair<List<String>, Boolean> =
+        resolver().fileGlob(pattern, basePath, homeMountPath, depth)
+
+    override suspend fun fileGrep(pattern: String, basePath: String, fileGlob: String,
+        options: ShellGrepOptions): Result<ShellGrepResult> =
+        resolver().fileGrep(pattern, basePath, homeMountPath, fileGlob, options)
+
+    override suspend fun fileEdit(path: String, edits: List<ShellFileEdit>, expectedSha256: String): ShellFileEditResult {
+        shellJobs.recover()
+        return mutationMutex.withLock { resolver().fileEdit(path, edits, expectedSha256) }
+    }
+
+    private fun alpinePackages() = ProotAlpinePackages(
+        rootfs(), context.filesDir, settings.sandboxMirror.value,
+    ) { command, timeout, onOutput ->
+        executeRaw(command, timeoutMs = timeout, onOutput = onOutput)
+    }
+    private fun aptPackages() = ProotAptPackages(rootfs()) { command, timeout, onOutput ->
+        executeRaw(command, timeoutMs = timeout, onOutput = onOutput)
+    }
+    private fun readPackages(): List<SandboxManager.PackageInfo> =
+        if (_distribution.value.usesApt) aptPackages().list() else alpinePackages().list()
+
+    override suspend fun apkList(): List<SandboxManager.PackageInfo> = withContext(Dispatchers.IO) {
+        shellJobs.recover()
+        mutationMutex.withLock { if (prepareAvailability()) readPackages() else emptyList() }
+    }
+
+    override suspend fun apkInstall(packageName: String, onProgress: (String) -> Unit): Boolean = withContext(Dispatchers.IO) {
+        shellJobs.recover()
+        mutationMutex.withLock {
+            if (!prepareAvailability()) return@withLock false
+            if (_distribution.value.usesApt) aptPackages().let {
+                it.install(packageName, onProgress).also { _ -> lastError = it.lastError }
+            } else alpinePackages().let {
+                it.install(packageName, onProgress).also { _ -> lastError = it.lastError }
+            }
+        }
+    }
+
+    override suspend fun apkDelete(packageName: String): Boolean = withContext(Dispatchers.IO) {
+        shellJobs.recover()
+        mutationMutex.withLock {
+            if (!prepareAvailability()) return@withLock false
+            val output: (String) -> Unit = { _terminalOutput.value += "$it\n" }
+            if (_distribution.value.usesApt) aptPackages().let {
+                it.remove(packageName, output).also { _ -> lastError = it.lastError }
+            } else alpinePackages().let {
+                it.remove(packageName, output).also { _ -> lastError = it.lastError }
+            }
+        }
+    }
+
+    override suspend fun apkUpgrade(onProgress: (String) -> Unit): Int = withContext(Dispatchers.IO) {
+        shellJobs.recover()
+        mutationMutex.withLock {
+            if (!prepareAvailability()) return@withLock 0
+            if (_distribution.value.usesApt) aptPackages().let {
+                it.upgrade(onProgress).also { _ -> lastError = it.lastError }
+            } else alpinePackages().let {
+                it.upgrade(onProgress).also { _ -> lastError = it.lastError }
+            }
+        }
+    }
+
+    override suspend fun getDiskUsageMB(): Long = withContext(Dispatchers.IO) {
+        sandboxPrivateUsageBytes(rootfs(), homeMountDir) / (1024 * 1024)
+    }
+
+    private fun sharedStorageHostDir(): File? {
+        if (!settings.sandboxSharedStorageEnabled.value) return null
+        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
+        else context.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!granted) return null
+        return Environment.getExternalStorageDirectory()?.canonicalFile?.takeIf { it.isDirectory && it.canRead() }
+    }
+}
+}dirty"
                     """.trimIndent()
                     val published = SandboxProcessRunner.execute(
                         runner().builder(verify, homeMountPath, workspace.linuxDirectory()), 120000)
