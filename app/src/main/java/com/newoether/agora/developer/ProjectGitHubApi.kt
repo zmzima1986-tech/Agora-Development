@@ -333,29 +333,46 @@ internal class ProjectGitHubApi(private val token: String) {
     }
 
     private fun readLog(input: java.io.InputStream, offset: Int): JSONObject {
-        val page = input.reader(Charsets.UTF_8).buffered().let { reader ->
-            var remaining = offset.toLong()
-            while (remaining > 0) {
-                val skipped = reader.skip(remaining)
-                if (skipped <= 0) break
-                remaining -= skipped
-            }
-            require(remaining == 0L) { "Log offset exceeds length" }
-            val text = StringBuilder()
-            val buffer = CharArray(4096)
-            while (text.length < 16_384) {
-                val n = reader.read(buffer, 0, minOf(buffer.size, 16_384 - text.length))
-                if (n < 0) break
-                text.append(buffer, 0, n)
-            }
-            val more = reader.read() != -1
-            val raw = text.toString()
-            JSONObject().put("text", com.newoether.agora.sandbox.redactTerminalSecrets(raw.replace(token, "[REDACTED]")))
-                .put("untrusted_log", true).apply {
-                    if (more && offset + raw.length <= 8_000_000) put("next_offset", offset + raw.length)
-                    else if (more) put("truncated", true)
-                }
+        // Offsets are measured in sanitized UTF-16 characters. Reconstruct the filter
+        // from the beginning for every page so an arbitrary offset cannot expose a
+        // suffix of a credential. Never buffer the whole remote log.
+        val filter = com.newoether.agora.sandbox.TerminalSecretFilter()
+        val known = com.newoether.agora.sandbox.KnownCredentialFilter(token)
+        val text = StringBuilder()
+        val limit = 8_000_000
+        val pageSize = 16_384
+        var rawCount = 0
+        var seen = 0L
+        var eof = false
+        var more = false
+        fun collect(chunk: String) {
+            val from = (offset.toLong() - seen).coerceIn(0, chunk.length.toLong()).toInt()
+            seen += chunk.length
+            val count = minOf(chunk.length - from, pageSize + 1 - text.length)
+            if (count > 0) text.append(chunk, from, from + count)
+            if (text.length > pageSize) more = true
         }
-        return page
+        input.reader(Charsets.UTF_8).buffered().use { reader ->
+            val buffer = CharArray(4096)
+            while (!more && rawCount < limit) {
+                val n = reader.read(buffer, 0, minOf(buffer.size, limit - rawCount))
+                if (n < 0) {
+                    eof = true
+                    collect(filter.accept(known.finish()) + filter.finish())
+                    break
+                }
+                rawCount += n
+                collect(filter.accept(known.accept(String(buffer, 0, n))))
+            }
+        }
+        require(seen >= offset.toLong()) { "Log offset exceeds available sanitized text" }
+        // Do not flush undecided suffixes when the raw scan limit is reached.
+        val result = text.take(pageSize).toString()
+        return JSONObject().put("text", result).put("untrusted_log", true)
+            .put("offset_kind", "sanitized_chars").apply {
+                if (more && offset + result.length <= limit) put("next_offset", offset + result.length)
+                else if (!eof || more) put("truncated", true)
+            }
     }
+
 }

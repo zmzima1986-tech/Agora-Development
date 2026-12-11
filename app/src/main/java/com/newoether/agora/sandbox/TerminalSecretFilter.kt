@@ -50,3 +50,33 @@ internal fun redactTerminalSecrets(text: String): String {
     val filter = TerminalSecretFilter()
     return filter.accept(text) + filter.finish()
 }
+
+/** Streaming exact-value masking, even for an opaque credential with an unfamiliar prefix. */
+internal class KnownCredentialFilter(private val secret: String) {
+    init { require(secret.isNotEmpty() && secret.length <= 4096) }
+    private var pending = ""
+    fun accept(chunk: String): String {
+        val text = pending + chunk
+        var cursor = 0
+        return buildString {
+            while (true) {
+                val at = text.indexOf(secret, cursor)
+                if (at < 0) break
+                append(text, cursor, at)
+                append("[redacted]")
+                cursor = at + secret.length
+            }
+            var keep = minOf(secret.length - 1, text.length - cursor)
+            while (keep > 0 && !text.regionMatches(text.length - keep, secret, 0, keep)) keep--
+            append(text, cursor, text.length - keep)
+            pending = text.takeLast(keep)
+        }
+    }
+
+    // A partial credential at EOF is deliberately suppressed, not exposed.
+    fun finish(): String {
+        val hadPending = pending.isNotEmpty()
+        pending = ""
+        return if (hadPending) "[redacted]" else ""
+    }
+}
