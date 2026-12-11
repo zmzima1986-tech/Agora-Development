@@ -32,26 +32,57 @@ internal data class DeveloperTaskPoint(
 internal class DeveloperTaskJournal(base: File, project: String) {
     init { require(isDeveloperProject(project)) }
     private val file = AtomicFile(File(base, "developer-autonomy/$project.json"))
+    private val history = File(base, "developer-autonomy/$project")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private fun read(): DeveloperTaskPoint? {
-        val stream = try { file.openRead() } catch (e: java.io.FileNotFoundException) {
-            if (file.baseFile.exists()) throw e
+    private fun read(source: AtomicFile = file): DeveloperTaskPoint? {
+        val stream = try { source.openRead() } catch (e: java.io.FileNotFoundException) {
+            if (source.baseFile.exists()) throw e
             return null
         }
         return stream.use { json.decodeFromString<DeveloperTaskPoint>(it.readBytes().decodeToString()) }
     }
-    private fun write(point: DeveloperTaskPoint) {
-        val out = file.startWrite()
+    private fun write(point: DeveloperTaskPoint, target: AtomicFile = file) {
+        val out = target.startWrite()
         try {
             out.write(json.encodeToString(point).toByteArray())
             out.fd.sync()
-            file.finishWrite(out)
-        } catch (e: Throwable) { file.failWrite(out); throw e }
-        check(read() == point) { "Не удалось сохранить контрольную точку" }
+            target.finishWrite(out)
+        } catch (e: Throwable) { target.failWrite(out); throw e }
+        check(read(target) == point) { "Не удалось сохранить контрольную точку" }
     }
     suspend fun snapshot() = withContext(Dispatchers.IO) { synchronized(lock) { read() } }
+    private fun archived(task: String): AtomicFile {
+        require(task.matches(Regex("[A-Za-z0-9_-]{1,160}"))) { "Неверный ID задачи" }
+        return AtomicFile(File(history, "$task.json"))
+    }
+    suspend fun select(task: String): DeveloperTaskPoint = change { current ->
+        if (current?.task == task) current else {
+            check(current == null || current.phase !in setOf("active", "compacting", "resuming")) {
+                "Сначала поставьте текущую задачу на паузу"
+            }
+            val saved = read(archived(task))
+            check(saved != null && saved.task == task) { "Задача не найдена в этом проекте" }
+            saved
+        }
+    }
+    suspend fun list(): List<String> = withContext(Dispatchers.IO) {
+        synchronized(lock) {
+            val current = read()
+            val ids = history.listFiles().orEmpty().filter { it.extension == "json" }
+                .sortedByDescending { it.lastModified() }.map { it.nameWithoutExtension }
+            (listOfNotNull(current?.task) + ids).distinct()
+        }
+    }
     suspend fun change(update: (DeveloperTaskPoint?) -> DeveloperTaskPoint) =
-        withContext(Dispatchers.IO) { synchronized(lock) { val previous = read(); update(previous).also { if (it != previous) write(it) } } }
+        withContext(Dispatchers.IO) {
+            synchronized(lock) {
+                val previous = read()
+                val next = update(previous)
+                if (previous != null && previous.task != next.task) write(previous, archived(previous.task))
+                if (next != previous) write(next)
+                next
+            }
+        }
 
     companion object { private val lock = Any() }
 }

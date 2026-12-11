@@ -44,9 +44,13 @@ internal class DeveloperTaskRecovery(
     suspend fun control(project: String, action: String, stop: (String) -> Unit): SendAcceptance.Control? {
         val journal = DeveloperTaskJournal(base, project)
         try {
-            val point = journal.snapshot() ?: error("В проекте ещё нет задачи ИИ")
-            when (action) {
-                "статус" -> report("${point.phase} · раундов: ${point.rounds}. ${point.reason}")
+            val point = if (action.startsWith("продолжить ")) {
+                check(registry.get(project)?.generating?.value != true && conversations.getLiveRun(project) == null)
+                journal.select(action.substringAfter(' ').trim())
+            } else journal.snapshot() ?: error("В проекте ещё нет задачи ИИ")
+            when (action.substringBefore(' ')) {
+                "список" -> report(journal.list().joinToString("\n"))
+                "статус" -> report("${point.task} · ${point.phase} · раундов: ${point.rounds}. ${point.reason}")
                 "пауза", "стоп" -> {
                     check(point.phase !in setOf("done", "stopped")) { "Задача уже завершена" }
                     val stopping = action == "стоп"
