@@ -216,6 +216,7 @@ internal fun ChatTopBar(
     newChatDescription: String? = null,
     moreMenuContent: (@Composable ColumnScope.(dismiss: () -> Unit) -> Unit)? = null,
 ) {
+    val workspaceMode = com.newoether.agora.developer.LocalDeveloperWorkspaceMode.current
     var moreMenuOpen by remember(
         if (moreMenuContent == null) currentConversationId else null,
         moreMenuContent == null && isNewChatMode,
@@ -564,7 +565,7 @@ internal fun ChatTopBar(
                 ChatTopBarCapsule(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .width(chatTopBarButtonSize * 2 + chatTopBarButtonInset * 2)
+                        .width(chatTopBarButtonSize * (if (onOpenWorkspace != null && trailingActions == null) 3 else 2) + chatTopBarButtonInset * 2)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxHeight(),
@@ -601,6 +602,17 @@ internal fun ChatTopBar(
                                 tonalElevation = 16.dp,
                             ) {
                                 if (moreMenuContent != null) moreMenuContent { moreMenuOpen = false } else {
+                                workspaceMode?.let { mode ->
+                                    AgoraDropdownMenuItem(
+                                        text = { Text(stringResource(if (mode.enabled)
+                                            R.string.project_workspace_disconnect else R.string.project_workspace_connect)) },
+                                        enabled = mode.toggle != null,
+                                        onClick = {
+                                            moreMenuOpen = false
+                                            mode.toggle?.invoke()
+                                        },
+                                    )
+                                }
                                 AgoraDropdownMenuItem(
                                     text = { Text(stringResource(R.string.conversation_search)) },
                                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },

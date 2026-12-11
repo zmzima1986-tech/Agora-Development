@@ -318,6 +318,7 @@ fun MainNavigation(
     onShareConsumed: (String) -> Unit = {},
 ) {
     val appContext = LocalContext.current.applicationContext
+    val workspaceMode = com.newoether.agora.developer.rememberDeveloperWorkspaceMode(viewModel::emitSnackbar)
     val motionPolicy = LocalAgoraMotionPolicy.current
     val shouldRequestNotificationPermission =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -524,6 +525,7 @@ fun MainNavigation(
         Box(modifier = Modifier.fillMaxSize()) {
             // Only native chat resolves shell:// Markdown images; Remote stays outside this provider.
             CompositionLocalProvider(
+                com.newoether.agora.developer.LocalDeveloperWorkspaceMode provides workspaceMode,
                 LocalShellMarkdownMedia provides viewModel.shellMarkdownMedia,
                 LocalSnackbarMessage provides { message -> viewModel.emitSnackbar(message) },
                 com.newoether.agora.ui.chat.bottombar.LocalSpeechInput provides viewModel.speechInput,
@@ -531,6 +533,7 @@ fun MainNavigation(
                 com.newoether.agora.viewmodel.LocalVoiceChat provides viewModel.voiceChat,
             ) {
                 com.newoether.agora.ui.workspacepanel.DeveloperWorkspacePager(
+                    enabled = workspaceMode.enabled,
                     allowSwipe = chatDrawerProgress <= 0f,
                     navigationBlocked = topLevelPresentation.owner != TopLevelPresentation.CHAT,
                     workspace = { back ->
@@ -574,7 +577,7 @@ fun MainNavigation(
                         topLevelPresentation.present(TopLevelPresentation.SETTINGS)
                         showSettings = true
                     },
-                    onOpenDeveloper = openWorkspace,
+                    onOpenDeveloper = if (workspaceMode.enabled) openWorkspace else null,
                     onOpenRemote = {
                         topLevelPresentation.present(TopLevelPresentation.REMOTE)
                         showRemote = true

@@ -70,7 +70,12 @@ internal class DeveloperTools(
     )
 
     override fun handles(name: String) = tools.any { it.function.name == name }
-    override fun definitions(ctx: GenerationContext) = if (isDeveloperProject(ctx.conversationId)) tools else emptyList()
+    override fun definitions(ctx: GenerationContext) =
+        if (isDeveloperProject(ctx.conversationId) && DeveloperWorkspaceMode.isEnabled(base)) tools else emptyList()
+
+    private fun requireWorkspaceEnabled() {
+        check(DeveloperWorkspaceMode.isEnabled(base)) { "Developer workspace is disconnected" }
+    }
 
     override suspend fun execute(name: String, arguments: String, ctx: GenerationContext): String =
         perform(name, arguments, ctx, null)
@@ -87,6 +92,7 @@ internal class DeveloperTools(
         output: ((String) -> Unit)?): String {
         val id = requireNotNull(ctx.conversationId)
         require(isDeveloperProject(id) && ctx.toolEffectIdentity?.conversationId == id) { "Invalid project run" }
+        requireWorkspaceEnabled()
         val workspace = DeveloperWorkspace(base, id)
         val args = Json.parseToJsonElement(arguments).jsonObject
         val path = args["path"]?.jsonPrimitive?.content.orEmpty()
@@ -103,6 +109,7 @@ internal class DeveloperTools(
                     com.newoether.agora.sandbox.validateTerminalRequest(command, timeout)
                     check(approveCommand(id, "Linux · ${timeout} ms\n$command")) { "User declined the command" }
                     currentCoroutineContext().ensureActive()
+                    requireWorkspaceEnabled()
                     manager.startProjectJob(id, command, timeout, agent = true)
                 }
                 "list" -> {
@@ -122,6 +129,7 @@ internal class DeveloperTools(
             require(text.toByteArray().size <= DeveloperWorkspace.MAX_BYTES)
             check(approve(id, path, text)) { "User approval was not granted" }
             currentCoroutineContext().ensureActive()
+            requireWorkspaceEnabled()
             return runInterruptible(Dispatchers.IO) {
                 buildJsonObject { put("revision", workspace.write(path, text, expected)) }.toString()
             }
@@ -150,6 +158,7 @@ internal class DeveloperTools(
                     "User approval was not granted"
                 }
                 currentCoroutineContext().ensureActive()
+                requireWorkspaceEnabled()
                 return client.perform(action, options = options.copy(accountId = account.getLong("id")))
             }
             if (action == "pull" || action == "push") {
@@ -159,6 +168,7 @@ internal class DeveloperTools(
                 val bound = org.json.JSONObject(client.perform("repository"))
                 check(approveCommand(id, "Git $action (fast-forward): ${bound.getString("repository")} / $ref; local $old, remote $new"))
                 currentCoroutineContext().ensureActive()
+                requireWorkspaceEnabled()
                 return client.perform(action, expectedId = bound.getLong("id"), options = options, sandbox = sandbox)
             }
             if (action == "clone") {
@@ -167,6 +177,7 @@ internal class DeveloperTools(
                 val bound = org.json.JSONObject(client.perform("repository"))
                 check(approveCommand(id, "Git clone: ${bound.getString("repository")} / $ref @ $sha → empty project"))
                 currentCoroutineContext().ensureActive()
+                requireWorkspaceEnabled()
                 return client.perform(action, expectedId = bound.getLong("id"), options = options, sandbox = sandbox)
             }
             if (action == "import_snapshot") {
@@ -176,6 +187,7 @@ internal class DeveloperTools(
                     "User approval was not granted"
                 }
                 currentCoroutineContext().ensureActive()
+                requireWorkspaceEnabled()
                 return client.perform(action, expectedId = bound.getLong("id"), options = options)
             }
             if (action == "download_apk") {
@@ -186,6 +198,7 @@ internal class DeveloperTools(
                     "User approval was not granted"
                 }
                 currentCoroutineContext().ensureActive()
+                requireWorkspaceEnabled()
                 return client.perform(action, expectedId = bound.getLong("id"), options = options)
             }
             if (action in setOf("create_branch", "publish_file", "pull_request")) {
@@ -217,6 +230,7 @@ internal class DeveloperTools(
                     }
                 }
                 currentCoroutineContext().ensureActive()
+                requireWorkspaceEnabled()
                 return client.perform(action, branch, bound.getLong("id"), approvedOptions)
             }
             if (action != "build") return client.perform(action, options = options)
@@ -224,6 +238,7 @@ internal class DeveloperTools(
             val workflow = options.workflowId?.toString() ?: "build.yml"
             check(approveCommand(id, "GitHub Actions: ${bound.getString("repository")} / $workflow / $branch"))
             currentCoroutineContext().ensureActive()
+            requireWorkspaceEnabled()
             return client.perform(action, branch, bound.getLong("id"), options)
         }
         if (name == "project_shell") {
@@ -233,6 +248,7 @@ internal class DeveloperTools(
             val manager = requireNotNull(sandbox) { "Linux requires the F-Droid build and an installed sandbox." }
             check(approveCommand(id, "Project Linux (PRoot; shared guest): $command")) { "User approval was not granted" }
             currentCoroutineContext().ensureActive()
+            requireWorkspaceEnabled()
             val result = manager.executeProjectShell(id, command, timeout, output)
             return buildJsonObject {
                 put("output", result.stdout)
@@ -244,6 +260,7 @@ internal class DeveloperTools(
         if (name == "project_command") {
             val command = args.getValue("command").jsonPrimitive.content
             if (projectGitMutation(command)) check(approveCommand(id, command)) { "User approval was not granted" }
+            requireWorkspaceEnabled()
             val result = runProjectCommand(base, id, command, sandbox, output)
             return buildJsonObject {
                 put("output", result.stdout)

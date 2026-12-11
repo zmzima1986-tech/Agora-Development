@@ -38,15 +38,16 @@ fun DeveloperWorkspacePager(
     allowSwipe: Boolean,
     navigationBlocked: Boolean,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     chat: @Composable (openWorkspace: () -> Unit, covered: Boolean) -> Unit,
 ) {
-    val pager = rememberPagerState(initialPage = 0, pageCount = { 2 })
+    val pager = rememberPagerState(initialPage = 0, pageCount = { if (enabled) 2 else 1 })
     val scope = rememberCoroutineScope()
     val motion = LocalAgoraMotionPolicy.current
     val focus = LocalFocusManager.current
 
     fun go(page: Int) {
-        if (navigationBlocked) return
+        if (navigationBlocked || (page == 1 && !enabled)) return
         focus.clearFocus()
         scope.launch {
             if (motion.allowSpatialTransitions) pager.animateScrollToPage(page)
@@ -54,21 +55,24 @@ fun DeveloperWorkspacePager(
         }
     }
 
-    val chatCovered = pager.currentPage != 0 || pager.targetPage != 0 ||
-        pager.currentPageOffsetFraction > 0.001f
+    val chatCovered = enabled && (pager.currentPage != 0 || pager.targetPage != 0 ||
+        pager.currentPageOffsetFraction > 0.001f)
+    androidx.compose.runtime.LaunchedEffect(enabled) {
+        if (!enabled) pager.scrollToPage(0)
+    }
 
     HorizontalPager(
         state = pager,
         modifier = modifier.fillMaxSize(),
-        beyondViewportPageCount = 1,
-        userScrollEnabled = allowSwipe && !navigationBlocked && motion.allowSpatialTransitions,
+        beyondViewportPageCount = if (enabled) 1 else 0,
+        userScrollEnabled = enabled && allowSwipe && !navigationBlocked && motion.allowSpatialTransitions,
     ) { page ->
         when (page) {
             0 -> chat({ go(1) }, chatCovered)
             1 -> {
                 var visited by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
                 androidx.compose.runtime.LaunchedEffect(chatCovered) { if (chatCovered) visited = true }
-                if (visited || chatCovered) workspace { go(0) }
+                if (enabled && (visited || chatCovered)) workspace { go(0) }
             }
         }
     }

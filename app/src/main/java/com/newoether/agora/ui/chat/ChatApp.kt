@@ -68,7 +68,7 @@ fun ChatApp(
     openDrawerOnStart: Boolean = false, initialScrollToTop: Boolean = false,
     onOpenSettings: () -> Unit,
     onOpenTasks: (String?) -> Unit = {},
-    onOpenDeveloper: () -> Unit = {},
+    onOpenDeveloper: (() -> Unit)? = null,
     onOpenRemote: () -> Unit = {},
     onMediaClick: (List<String>, Int) -> Unit,
     onFileContentClick: ((String, String) -> Unit)? = null,

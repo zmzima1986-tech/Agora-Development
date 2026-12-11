@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_workspace_connect">Connect workspace</string>
+    <string name="project_workspace_disconnect">Disconnect workspace</string>
+    <string name="project_workspace_enabled">Workspace connected</string>
+    <string name="project_workspace_disabled">Workspace disconnected. Accepted jobs may continue; reconnect to manage them.</string>
+</resources>
