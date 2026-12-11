@@ -410,6 +410,18 @@ class ProotSandboxManager internal constructor(
         }
     }
 
+    override suspend fun executeProjectShell(
+        projectId: String, command: String, timeoutMs: Int, onOutput: ((String) -> Unit)?,
+    ): SandboxManager.SandboxResult = withContext(Dispatchers.IO) {
+        com.newoether.agora.developer.validateProjectShell(command, timeoutMs)
+        val root = com.newoether.agora.developer.DeveloperWorkspace(context.noBackupFilesDir, projectId).linuxDirectory()
+        shellJobs.recover()
+        mutationMutex.withLock {
+            check(prepareAvailability()) { "Install Linux in Agora sandbox settings first." }
+            SandboxProcessRunner.execute(runner().builder(command, homeMountPath, root), timeoutMs, onOutput = onOutput)
+        }
+    }
+
     override suspend fun startJob(command: String, workdir: String, timeoutMs: Int, description: String): String {
         check(isAvailableSync()) { "Sandbox not installed" }
         return shellJobs.start(command, workdir, timeoutMs, description)

@@ -43,6 +43,46 @@ class DeveloperToolsTest {
         assertTrue(executor.execute(call) {}.result.isError)
     }
 
+    @Test fun approvedProjectShellUsesProjectRunnerAndDeniedShellDoesNotRun() = kotlinx.coroutines.runBlocking {
+        val id = DEVELOPER_PREFIX + UUID.randomUUID()
+        val command = "printf '%s' hello; git status"
+        val sandbox = io.mockk.mockk<com.newoether.agora.sandbox.SandboxManager>()
+        var allowed = false
+        var approvals = 0
+        val provider = DeveloperTools(folder.root, sandbox, approveCommand = { project, summary ->
+            assertEquals(id, project)
+            assertTrue(summary.contains(command))
+            approvals++
+            allowed
+        }) { _, _, _ -> false }
+        io.mockk.coEvery { sandbox.executeProjectShell(id, command, 20_000, any()) } returns
+            com.newoether.agora.sandbox.SandboxManager.SandboxResult("actual output", "", 0)
+        val executor = GenerationToolExecutor.forTest(listOf(provider))
+        val ctx = GenerationContext(conversationId = id)
+        val names = executor.minimalDefinitions(ctx).map { it.function.name }.toSet()
+        assertTrue("project_shell" in names)
+        assertFalse(provider.definitions(GenerationContext()).any { it.function.name == "project_shell" })
+        fun call(sequence: Int) = AuthorizedToolCall(RunEffectIdentity(id, 1, "r", sequence, "effect-$sequence"),
+            sequence.toString(), "project_shell",
+            """{"command":"printf '%s' hello; git status","timeout_ms":20000}""", ctx, names)
+        assertTrue(executor.execute(call(0)) {}.result.isError)
+        io.mockk.coVerify(exactly = 0) { sandbox.executeProjectShell(any(), any(), any(), any()) }
+        allowed = true
+        assertFalse(executor.execute(call(1)) {}.result.isError)
+        io.mockk.coVerify(exactly = 1) { sandbox.executeProjectShell(id, command, 20_000, any()) }
+        assertEquals(2, approvals)
+    }
+
+    @Test fun projectShellRejectsInvalidInputAndDeadline() {
+        validateProjectShell("git status; pwd", 30_000)
+        for (command in listOf("", " ", "a\u0000b", "x".repeat(65_537))) {
+            assertTrue(runCatching { validateProjectShell(command, 30_000) }.isFailure)
+        }
+        for (timeout in listOf(0, 999, 120_001)) {
+            assertTrue(runCatching { validateProjectShell("pwd", timeout) }.isFailure)
+        }
+    }
+
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     @Test fun globalShellTrustCannotApproveAProjectWrite() = runTest {
         val controller = ShellConfirmationController(MutableStateFlow(false)) {}

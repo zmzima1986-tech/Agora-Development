@@ -49,6 +49,9 @@ internal class DeveloperTools(
                 "job_id" to ToolProperty("integer", "Job ID for logs"),
                 "page" to ToolProperty("integer", "Page number, starts at 1"),
                 "log_offset" to ToolProperty("integer", "Character offset from next_offset for logs")), "action"),
+        tool("project_shell", "Run a shell command in the current project directory inside the installed Linux PRoot guest. Requires explicit approval every time. PRoot is not a security sandbox; use trusted commands only. No GitHub token is passed to the shell. Returns output and exit code.",
+            mapOf("command" to ToolProperty("string", "Shell command or script"),
+                "timeout_ms" to ToolProperty("integer", "Deadline 1000 to 120000 ms, default 30000")), "command"),
         tool("project_command", "Run pwd, ls [dir], wc file, sha256sum file. Linux: git init/status/diff/diff --cached/log/branch/add -A/commit -m message, git/bash/python3 --version.",
             mapOf("command" to ToolProperty("string", "One supported command")), "command"),
     )
@@ -113,6 +116,21 @@ internal class DeveloperTools(
             check(approveCommand(id, "GitHub Actions: ${bound.getString("repository")} / $workflow / $branch"))
             currentCoroutineContext().ensureActive()
             return client.perform(action, branch, bound.getLong("id"), options)
+        }
+        if (name == "project_shell") {
+            val command = args.getValue("command").jsonPrimitive.content
+            val timeout = args["timeout_ms"]?.let { requireNotNull(it.jsonPrimitive.intOrNull) } ?: 30_000
+            validateProjectShell(command, timeout)
+            val manager = requireNotNull(sandbox) { "Linux requires the F-Droid build and an installed sandbox." }
+            check(approveCommand(id, "Project Linux (PRoot; shared guest): $command")) { "User approval was not granted" }
+            currentCoroutineContext().ensureActive()
+            val result = manager.executeProjectShell(id, command, timeout, output)
+            return buildJsonObject {
+                put("output", result.stdout)
+                put("exit_code", result.exitCode)
+                if (result.stderr.isNotEmpty()) put("stderr", result.stderr)
+                if (result.exitCode != 0) put("failed", true)
+            }.toString()
         }
         if (name == "project_command") {
             val command = args.getValue("command").jsonPrimitive.content

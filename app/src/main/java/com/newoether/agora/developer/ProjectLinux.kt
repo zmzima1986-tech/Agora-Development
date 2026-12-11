@@ -41,3 +41,10 @@ internal suspend fun runProjectCommand(
     val manager = requireNotNull(sandbox) { "Linux requires the F-Droid build and an installed sandbox." }
     return manager.executeProjectCommand(id, input, onOutput)
 }
+
+/** Explicitly approved project shell commands; never interpolate into a second shell command. */
+internal fun validateProjectShell(command: String, timeoutMs: Int) {
+    require(command.isNotBlank() && command.toByteArray(Charsets.UTF_8).size <= 64 * 1024 &&
+        command.none { it == '\u0000' }) { "Invalid project shell command" }
+    require(timeoutMs in 1_000..120_000) { "Project shell timeout must be 1000..120000 ms" }
+}

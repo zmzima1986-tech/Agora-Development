@@ -94,6 +94,11 @@ interface SandboxManager {
         projectId: String, command: String, onOutput: ((String) -> Unit)? = null,
     ): SandboxResult = throw UnsupportedOperationException("Linux is unavailable in this build")
 
+    /** Project-rooted shell; admission and explicit user approval are owned by DeveloperTools. */
+    suspend fun executeProjectShell(
+        projectId: String, command: String, timeoutMs: Int, onOutput: ((String) -> Unit)? = null,
+    ): SandboxResult = throw UnsupportedOperationException("Linux is unavailable in this build")
+
     /** Admit a retained shell job; its runtime limit is independent of any client's wait budget. */
     suspend fun startJob(command: String, workdir: String, timeoutMs: Int, description: String): String =
         throw UnsupportedOperationException("Durable shell jobs are unavailable in this flavor")
