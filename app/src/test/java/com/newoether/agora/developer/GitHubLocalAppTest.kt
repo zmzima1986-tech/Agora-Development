@@ -17,7 +17,7 @@ class GitHubLocalAppTest {
         assertFalse(row.getBoolean("public"))
         assertFalse(row.getJSONObject("hook_attributes").getBoolean("active"))
         val permissions = row.getJSONObject("default_permissions")
-        assertEquals(setOf("contents", "actions", "workflows", "pull_requests"), permissions.keys().asSequence().toSet())
+        assertEquals(setOf("contents", "actions", "workflows", "pull_requests", "repository_creation"), permissions.keys().asSequence().toSet())
         for (key in permissions.keys()) assertEquals("write", permissions.getString(key))
     }
 
@@ -45,7 +45,7 @@ class GitHubLocalAppTest {
         val client = GitHubLocalAppClient(app) { path, bearer, body ->
             assertNotNull(bearer)
             when (path) {
-                "/app/installations/456" -> """{"id":456,"app_id":123,"suspended_at":null}"""
+                "/app/installations/456" -> """{"id":456,"app_id":123,"suspended_at":null,"permissions":{"contents":"write","actions":"read","repository_creation":"write","administration":"write","metadata":"read"}}"""
                 "/app/installations/456/access_tokens" -> {
                     bodies += requireNotNull(body)
                     """{"token":"fixture-token-not-real"}"""
@@ -58,6 +58,11 @@ class GitHubLocalAppTest {
         assertEquals(2, bodies.size)
         assertEquals(789L, bodies[0].getJSONArray("repository_ids").getLong(0))
         assertEquals(1, bodies[0].getJSONArray("repository_ids").length())
+        val scoped = bodies[0].getJSONObject("permissions")
+        assertEquals("write", scoped.getString("contents"))
+        assertEquals("read", scoped.getString("actions"))
+        assertFalse(scoped.has("repository_creation"))
+        assertFalse(scoped.has("administration"))
         assertFalse(bodies[1].has("repository_ids"))
         assertEquals("read", bodies[1].getJSONObject("permissions").getString("metadata"))
         assertEquals(1, bodies[1].getJSONObject("permissions").length())

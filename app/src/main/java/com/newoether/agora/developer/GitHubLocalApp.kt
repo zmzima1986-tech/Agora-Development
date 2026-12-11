@@ -212,15 +212,20 @@ internal class GitHubLocalAppClient(
     }
 
     fun token(installationId: Long, repositoryId: Long? = null): String {
-        installation(installationId)
+        val installed = installation(installationId)
         val body = JSONObject()
+        val permissions = JSONObject().put("metadata", "read")
         if (repositoryId != null) {
             require(repositoryId > 0)
             body.put("repository_ids", JSONArray().put(repositoryId))
-        } else {
-            // Listing repositories needs no write permission.
-            body.put("permissions", JSONObject().put("metadata", "read"))
+            val granted = installed.getJSONObject("permissions")
+            for (name in listOf("contents", "actions", "workflows", "pull_requests")) {
+                val level = granted.optString(name)
+                if (level in setOf("read", "write")) permissions.put(name, level)
+            }
         }
+        // Creation/administration are never requested by routine project operations.
+        body.put("permissions", permissions)
         val response = appRequest("/app/installations/$installationId/access_tokens", body)
         val json = runCatching { JSONObject(response) }.getOrElse { error("Invalid GitHub installation token response") }
         val secret = json.optString("token")

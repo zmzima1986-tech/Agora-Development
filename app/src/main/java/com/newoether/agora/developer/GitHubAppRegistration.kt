@@ -21,7 +21,8 @@ internal fun githubAppManifest(callback: String, name: String): JSONObject =
         .put("hook_attributes", JSONObject().put("active", false)
             .put("url", "https://github.com/zmzima1986-tech/Agora-Development"))
         .put("default_permissions", JSONObject().put("contents", "write").put("actions", "write")
-            .put("workflows", "write").put("pull_requests", "write"))
+            .put("workflows", "write").put("pull_requests", "write")
+            .put("repository_creation", "write"))
 
 internal fun githubManifestCallbackCode(target: String, path: String, state: String): String? = runCatching {
     val uri = URI(target)
