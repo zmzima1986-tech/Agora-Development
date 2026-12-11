@@ -162,7 +162,15 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
                 }
                 JSONObject().put("runs", result).toString()
             }
-            "branches", "workflows", "runs", "run", "jobs", "artifacts", "logs", "remote_read" ->
+            "run" -> {
+                val row = api.inspect(repo, action, options)
+                if (options.branch.isNotBlank() && options.sha.isNotBlank()) {
+                    ProjectBuildSelection(base, id).save(actual, row.getLong("id"), options.branch,
+                        options.sha, row.getLong("workflow_id"))
+                }
+                row.toString()
+            }
+            "branches", "workflows", "runs", "jobs", "artifacts", "logs", "remote_read" ->
                 api.inspect(repo, action, options).toString()
             "push" -> {
                 require(expectedId == actual && actual != archiveId && !repo.equals("zmzima1986-tech/Agora-Backup", true))
@@ -233,8 +241,15 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
                 JSONObject().put("accepted", true).put("branch", ref).put("requested_sha", sha)
                     .put("workflow", workflow).put("status", "requested").apply {
                     val run = accepted.optLong("workflow_run_id")
-                    if (run > 0) put("run_id", run)
-                    else put("reconciliation_required", true)
+                    if (run > 0) {
+                        put("run_id", run)
+                        // The remote side effect is already accepted. Preserve its receipt on local storage errors.
+                        val saved = try {
+                            ProjectBuildSelection(base, id).save(actual, run, ref, sha, options.workflowId)
+                            true
+                        } catch (_: Exception) { false }
+                        put("panel_saved", saved)
+                    } else put("reconciliation_required", true)
                 }.toString()
             }
             else -> error("Unknown GitHub operation")

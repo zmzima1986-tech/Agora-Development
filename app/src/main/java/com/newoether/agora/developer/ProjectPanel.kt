@@ -51,6 +51,7 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
             var connecting by remember { mutableStateOf(false) }
             var git by remember { mutableStateOf<WorkspaceRead<WorkspaceGit>>(WorkspaceRead.NotConnected) }
             var build by remember { mutableStateOf<WorkspaceRead<WorkspaceBuild>>(WorkspaceRead.NotConnected) }
+            var displayedRun by remember { mutableStateOf<Pair<ProjectBindingIdentity, GitHubOptions>?>(null) }
             var downloading by remember { mutableStateOf(false) }
             var artifactError by remember { mutableStateOf<String?>(null) }
             suspend fun loadGit() {
@@ -67,8 +68,12 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
             suspend fun loadBuild() {
                 build = WorkspaceRead.Loading
                 build = try {
-                    val runs = org.json.JSONObject(github.perform("builds")).getJSONArray("runs")
-                    val run = runs.optJSONObject(0)
+                    val binding = withContext(Dispatchers.IO) { requireNotNull(github.permissionBinding()) }
+                    val pinned = withContext(Dispatchers.IO) {
+                        ProjectBuildSelection(context.noBackupFilesDir, project.id).read(binding.repositoryId)
+                    }
+                    val run = if (pinned != null) org.json.JSONObject(github.perform("run", options = pinned))
+                        else org.json.JSONObject(github.perform("runs")).getJSONArray("runs").optJSONObject(0)
                     val status = when (run?.optString("conclusion")) {
                         "success" -> WorkspaceRunStatus.SUCCEEDED
                         "failure", "timed_out" -> WorkspaceRunStatus.FAILED
@@ -85,8 +90,11 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
                         (0 until rows.length()).map { rows.getJSONObject(it) }.filter { !it.optBoolean("expired") }
                             .map { WorkspaceArtifact(it.getLong("id").toString(), it.getString("name")) }
                     } else emptyList()
+                    check(withContext(Dispatchers.IO) { github.permissionBinding() } == binding) { "GitHub binding changed" }
+                    displayedRun = run?.let { binding to GitHubOptions(runId = it.getLong("id"),
+                        branch = it.optString("head_branch"), sha = it.getString("head_sha"), workflowId = it.getLong("workflow_id")) }
                     WorkspaceRead.Ready(WorkspaceBuild(run?.getLong("id")?.toString(), status,
-                        run?.let { listOf(WorkspaceOutput(WorkspaceOutputKind.INFO, it.getString("head_sha"))) }.orEmpty(), artifacts))
+                        run?.let { listOf(WorkspaceOutput(WorkspaceOutputKind.INFO, listOf(it.optString("name"), it.optString("head_branch"), it.getString("head_sha")).joinToString(" · "))) }.orEmpty(), artifacts))
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) { WorkspaceRead.Failed(e.message.orEmpty()) }
             }
@@ -117,9 +125,11 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
                             try {
                                 val runId = run.toLong()
                                 val artifactId = artifact.toLong()
-                                val bound = org.json.JSONObject(github.perform("repository"))
-                                github.perform("download_apk", expectedId = bound.getLong("id"),
-                                    options = GitHubOptions(runId = runId, artifactId = artifactId))
+                                val (binding, observed) = checkNotNull(displayedRun)
+                                check(observed.runId == runId && withContext(Dispatchers.IO) { github.permissionBinding() } == binding)
+                                github.perform("download_apk", expectedId = binding.repositoryId,
+                                    options = observed.copy(artifactId = artifactId),
+                                    authorization = { check(github.permissionBinding() == binding) { "GitHub binding changed" } })
                                 if (vm.currentConversationId.value != project.id) return@launch
                                 val apk = github.downloadedApk(runId, artifactId)
                                 val shared = withContext(Dispatchers.IO) {
