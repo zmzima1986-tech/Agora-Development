@@ -142,4 +142,50 @@ class DeveloperWorkspaceTest {
         rejected { store.command("wc ../secret", bin) }
         rejected { store.command("ls /", bin) }
     }
+
+    @Test fun trustedBaseAliasesShareGitWriteGuard() {
+        val real = folder.newFolder("private")
+        val alias = File(folder.root, "alias")
+        Files.createSymbolicLink(alias.toPath(), real.toPath())
+        val first = DeveloperWorkspace(real, id)
+        val second = DeveloperWorkspace(alias, id)
+        kotlinx.coroutines.runBlocking {
+            first.whileGitWrites {
+                rejected { second.write("file", "blocked", "new") }
+            }
+        }
+        second.write("file", "allowed", "new")
+        assertEquals("allowed", first.read("file").text)
+    }
+
+    @Test fun portableGitMetadataRejectsProotArtifactsAndLinks() {
+        val git = folder.newFolder("git").toPath()
+        val objects = Files.createDirectories(git.resolve("objects"))
+        val pack = Files.createDirectories(objects.resolve("pack"))
+        Files.write(pack.resolve("pack-test.pack"), byteArrayOf(1))
+        requirePortableGitMetadata(git)
+
+        val artifact = Files.createFile(pack.resolve(".l2s.tmp_test"))
+        rejected { requirePortableGitMetadata(git) }
+        Files.delete(artifact)
+
+        val link = Files.createSymbolicLink(pack.resolve("pack-linked.idx"), pack.resolve("pack-test.pack"))
+        rejected { requirePortableGitMetadata(git) }
+        Files.delete(link)
+        requirePortableGitMetadata(git)
+    }
+
+    @Test fun clonePublicationRejectsNonportableMetadataWithoutMovingCheckout() {
+        val store = workspace()
+        val stage = folder.newFolder("checkout")
+        val git = Files.createDirectory(stage.toPath().resolve(".git"))
+        Files.createFile(git.resolve(".l2s.tmp_test"))
+        File(stage, "README.md").writeText("source")
+        rejected { store.publishClone(stage) }
+        assertTrue(store.isEmptyForClone())
+        assertEquals("source", File(stage, "README.md").readText())
+        Files.delete(git.resolve(".l2s.tmp_test"))
+        store.publishClone(stage)
+        assertEquals("source", store.read("README.md").text)
+    }
 }
