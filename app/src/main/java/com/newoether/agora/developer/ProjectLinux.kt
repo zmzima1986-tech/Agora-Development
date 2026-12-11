@@ -14,6 +14,8 @@ internal fun projectLinuxCommand(input: String): String? {
         "git diff" -> "$git diff --no-ext-diff --no-textconv"
         "git diff --cached" -> "$git diff --cached --no-ext-diff --no-textconv"
         "git log" -> "$git log -10 --oneline"
+        "git rev-parse HEAD" -> "$git rev-parse --verify HEAD^{commit}"
+        "git branch --show-current" -> "$git branch --show-current"
         "git branch" -> "$git branch --list"
         "git add -A" -> "$git add -A"
         "git --version", "bash --version", "python3 --version" -> input

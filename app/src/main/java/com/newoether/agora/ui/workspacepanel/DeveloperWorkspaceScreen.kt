@@ -135,8 +135,13 @@ fun DeveloperWorkspaceScreen(
                     )
                 }
             }
-            if (tab == WorkspaceTab.GITHUB && owner != null && actions.connectGitHub != null) {
-                TextButton(onClick = { actions.connectGitHub.invoke(owner) }) { Text(stringResource(R.string.developer_connect_github)) }
+            if (tab == WorkspaceTab.GITHUB && owner != null) Row {
+                actions.connectGitHub?.let { connect ->
+                    TextButton(onClick = { connect(owner) }) { Text(stringResource(R.string.developer_connect_github)) }
+                }
+                actions.gitTransfer?.let { transfer ->
+                    TextButton(onClick = { transfer(owner) }) { Text(stringResource(R.string.astra_git_transfer)) }
+                }
             }
             HorizontalDivider(Modifier.padding(top = 8.dp))
             Box(Modifier.weight(1f).fillMaxWidth().padding(12.dp)) {

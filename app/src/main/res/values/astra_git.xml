@@ -1,0 +1,9 @@
+<resources>
+    <string name="astra_git_transfer">Git operations</string>
+    <string name="astra_git_branch">Branch</string>
+    <string name="astra_git_remote">Remote commit: %1$s</string>
+    <string name="astra_git_local">Local commit: %1$s</string>
+    <string name="astra_git_preview">Review</string>
+    <string name="astra_git_confirm">Confirm</string>
+    <string name="astra_git_completed">Completed at %1$s</string>
+</resources>

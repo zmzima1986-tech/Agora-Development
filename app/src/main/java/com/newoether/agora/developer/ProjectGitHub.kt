@@ -56,6 +56,15 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
         when (action) {
             "repository" -> JSONObject().put("repository", meta.getString("full_name"))
                 .put("id", actual).put("default_branch", meta.getString("default_branch")).put("private", meta.getBoolean("private")).toString()
+            "branch_tip" -> {
+                val ref = validateGitHubBranch(options.branch)
+                val response = request(repo, "/git/ref/heads/$ref", token)
+                require(response.getString("ref") == "refs/heads/$ref")
+                val obj = response.getJSONObject("object")
+                require(obj.getString("type") == "commit")
+                JSONObject().put("repository", meta.getString("full_name")).put("id", actual)
+                    .put("branch", ref).put("sha", validateGitHubSha(obj.getString("sha"))).toString()
+            }
             "builds" -> {
                 val rows = request(repo, "/actions/workflows/build.yml/runs?per_page=5", token).getJSONArray("workflow_runs")
                 val result = org.json.JSONArray()

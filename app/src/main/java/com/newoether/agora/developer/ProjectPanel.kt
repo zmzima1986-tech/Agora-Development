@@ -52,6 +52,7 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
                 catch (e: Exception) { WorkspaceRead.Failed(e.message.orEmpty()) }
             }
             val github = remember { ProjectGitHub(context.noBackupFilesDir, project.id) }
+            var gitDialog by remember { mutableStateOf(false) }
             var connecting by remember { mutableStateOf(false) }
             var git by remember { mutableStateOf<WorkspaceRead<WorkspaceGit>>(WorkspaceRead.NotConnected) }
             var build by remember { mutableStateOf<WorkspaceRead<WorkspaceBuild>>(WorkspaceRead.NotConnected) }
@@ -94,6 +95,11 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
             if (connecting) GitHubBindingDialog(github, onClose = { connecting = false }, onSaved = {
                 connecting = false; scope.launch { loadGit() }
             })
+            if (gitDialog) ProjectGitDialog(github, project.id,
+                remember { context.requireContainer().sandboxManagerFactory?.create() },
+                isCurrent = { vm.currentConversationId.value == project.id },
+                onApplied = { refresh++; scope.launch { loadGit() } },
+                close = { gitDialog = false })
             val messages by vm.messages.collectAsState()
             val loaded by vm.loadedMessagesConversationId.collectAsState()
             val agentOutput = remember(messages, loaded, project.id) {
@@ -115,6 +121,7 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
                     })
                 }) } ?: WorkspaceRead.Loading)
             val actions = WorkspaceActions(openProjects = projects, connectGitHub = { if (it == owner) connecting = true },
+                gitTransfer = { if (it == owner && vm.currentConversationId.value == project.id) gitDialog = true },
                 openArtifact = { target, run, artifact ->
                     if (target == owner && !downloading && vm.currentConversationId.value == project.id) {
                         downloading = true

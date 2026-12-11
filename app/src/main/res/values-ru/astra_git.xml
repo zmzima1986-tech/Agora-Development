@@ -1,0 +1,9 @@
+<resources>
+    <string name="astra_git_transfer">Операции Git</string>
+    <string name="astra_git_branch">Ветка</string>
+    <string name="astra_git_remote">Коммит на GitHub: %1$s</string>
+    <string name="astra_git_local">Коммит на телефоне: %1$s</string>
+    <string name="astra_git_preview">Посмотреть</string>
+    <string name="astra_git_confirm">Подтвердить</string>
+    <string name="astra_git_completed">Готово. Коммит %1$s</string>
+</resources>
