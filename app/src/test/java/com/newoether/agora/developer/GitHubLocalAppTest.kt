@@ -31,6 +31,33 @@ class GitHubLocalAppTest {
         }
     }
 
+    @Test fun installationTokenRequestIsLimitedToSelectedRepository() {
+        val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val writer = StringWriter()
+        JcaPEMWriter(writer).use { it.writeObject(pair.private) }
+        val app = GitHubLocalApp(123L, "fixture", writer.toString(), java.util.UUID.randomUUID().toString())
+        val bodies = mutableListOf<JSONObject>()
+        val client = GitHubLocalAppClient(app) { path, bearer, body ->
+            assertNotNull(bearer)
+            when (path) {
+                "/app/installations/456" -> """{"id":456,"app_id":123,"suspended_at":null}"""
+                "/app/installations/456/access_tokens" -> {
+                    bodies += requireNotNull(body)
+                    """{"token":"fixture-token-not-real"}"""
+                }
+                else -> error("Unexpected API path")
+            }
+        }
+        client.token(456L, 789L)
+        client.token(456L)
+        assertEquals(2, bodies.size)
+        assertEquals(789L, bodies[0].getJSONArray("repository_ids").getLong(0))
+        assertEquals(1, bodies[0].getJSONArray("repository_ids").length())
+        assertFalse(bodies[1].has("repository_ids"))
+        assertEquals("read", bodies[1].getJSONObject("permissions").getString("metadata"))
+        assertEquals(1, bodies[1].getJSONObject("permissions").length())
+    }
+
     @Test fun jwtIsSignedByAppPrivateKeyAndExpiresWithinTenMinutes() {
         val pair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
         val writer = StringWriter()

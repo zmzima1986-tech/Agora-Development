@@ -1,5 +1,10 @@
 package com.newoether.agora.developer
 
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +22,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private fun Context.githubLifecycleOwner(): LifecycleOwner? {
+    var current = this
+    repeat(16) {
+        if (current is LifecycleOwner) return current as LifecycleOwner
+        val next = (current as? ContextWrapper)?.baseContext ?: return null
+        if (next === current) return null
+        current = next
+    }
+    return null
+}
 
 @Composable
 internal fun GitHubBindingDialog(git: ProjectGitHub, onClose: () -> Unit, onSaved: () -> Unit) {
@@ -40,6 +56,14 @@ internal fun GitHubBindingDialog(git: ProjectGitHub, onClose: () -> Unit, onSave
         uriHandler.openUri(url)
     }
 
+    DisposableEffect(context) {
+        val lifecycle = context.githubLifecycleOwner()?.lifecycle
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && appUrl != null && !manual && !signingIn) refresh++
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
     LaunchedEffect(git) {
         try {
             appUrl = withContext(Dispatchers.IO) { git.localAppStore.read()?.installUrl }
@@ -77,9 +101,11 @@ internal fun GitHubBindingDialog(git: ProjectGitHub, onClose: () -> Unit, onSave
                         error = ""
                         scope.launch {
                             try {
-                                val registered = GitHubAppRegistration().use { flow ->
-                                    browse(flow.startUrl)
-                                    flow.complete(git.localAppStore)
+                                val registered = withContext(Dispatchers.IO) {
+                                    GitHubAppRegistration().use { flow ->
+                                        withContext(Dispatchers.Main) { browse(flow.startUrl) }
+                                        flow.complete(git.localAppStore)
+                                    }
                                 }
                                 appUrl = registered.installUrl
                             } catch (e: CancellationException) { throw e }

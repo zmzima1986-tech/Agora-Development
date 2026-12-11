@@ -61,6 +61,9 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) { WorkspaceRead.Failed(e.message.orEmpty()) }
             }
+            LaunchedEffect(github) {
+                if (withContext(Dispatchers.IO) { github.permissionBinding() != null }) loadGit()
+            }
             suspend fun loadBuild() {
                 build = WorkspaceRead.Loading
                 build = try {

@@ -144,9 +144,12 @@ internal fun completeGitHubAppManifest(code: String): GitHubLocalApp {
 }
 
 /** Mint a fresh repository-scoped installation token per operation; no PAT, token cache or refresh secret. */
-internal class GitHubLocalAppClient(private val app: GitHubLocalApp) {
+internal class GitHubLocalAppClient(
+    private val app: GitHubLocalApp,
+    private val request: (String, String?, JSONObject?) -> String = ::githubAppRequest,
+) {
     private fun appRequest(path: String, body: JSONObject? = null) =
-        githubAppRequest(path, githubAppJwt(app), body)
+        request(path, githubAppJwt(app), body)
 
     private fun installation(id: Long): JSONObject {
         require(id > 0)
@@ -173,7 +176,8 @@ internal class GitHubLocalAppClient(private val app: GitHubLocalApp) {
             // Listing repositories needs no write permission.
             body.put("permissions", JSONObject().put("metadata", "read"))
         }
-        val json = JSONObject(appRequest("/app/installations/$installationId/access_tokens", body))
+        val response = appRequest("/app/installations/$installationId/access_tokens", body)
+        val json = runCatching { JSONObject(response) }.getOrElse { error("Invalid GitHub installation token response") }
         val secret = json.optString("token")
         require(secret.length in 10..512 && secret.none(Char::isWhitespace)) { "GitHub installation token unavailable" }
         return secret
@@ -182,7 +186,7 @@ internal class GitHubLocalAppClient(private val app: GitHubLocalApp) {
     fun repositoriesPage(installationId: Long, page: Int): JSONObject {
         require(page in 1..10000)
         val readOnly = token(installationId)
-        val json = JSONObject(githubAppRequest("/installation/repositories?per_page=20&page=$page", readOnly))
+        val json = JSONObject(request("/installation/repositories?per_page=20&page=$page", readOnly, null))
         val items = json.getJSONArray("repositories")
         val selected = JSONArray()
         for (i in 0 until items.length()) {
@@ -208,7 +212,7 @@ internal class GitHubLocalAppClient(private val app: GitHubLocalApp) {
             val installationId = row.getLong("id")
             val readOnly = token(installationId)
             for (page in 1..10) {
-                val response = JSONObject(githubAppRequest("/installation/repositories?per_page=100&page=$page", readOnly))
+                val response = JSONObject(request("/installation/repositories?per_page=100&page=$page", readOnly, null))
                 val repos = response.getJSONArray("repositories")
                 for (j in 0 until repos.length()) {
                     val repo = repos.getJSONObject(j)
