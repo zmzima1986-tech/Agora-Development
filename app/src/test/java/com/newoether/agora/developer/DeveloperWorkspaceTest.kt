@@ -107,6 +107,19 @@ class DeveloperWorkspaceTest {
         assertEquals(listOf("src/"), store.list(""))
     }
 
+    @Test fun githubSnapshotStripsExactlyOneCommonDirectory() {
+        val store = workspace()
+        rejected { store.importZip(zip("owner-repo-a/src/a" to "a", "other/src/b" to "b"), stripRoot = true) }
+        rejected { store.importZip(zip("owner-repo-a/../escape" to "bad"), stripRoot = true) }
+        rejected { store.importZip(zip("owner-repo-a/.git/config" to "bad"), stripRoot = true) }
+        assertTrue(store.list("").isEmpty())
+        store.importZip(zip("owner-repo-a/src/code" to "Привет", "owner-repo-a/README.md" to "readme"), stripRoot = true)
+        assertEquals("Привет", store.read("src/code").text)
+        assertEquals(listOf("README.md", "src/"), store.list(""))
+        rejected { store.importZip(zip("owner-repo-b/new" to "x"), stripRoot = true) }
+        assertEquals("Привет", store.read("src/code").text)
+    }
+
     @Test fun searchPaginatesAndReportsSubdirectories() {
         val store = workspace()
         (0..9).forEach { store.write("f$it", "a needle", "new") }

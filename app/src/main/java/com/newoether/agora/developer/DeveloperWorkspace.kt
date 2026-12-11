@@ -55,7 +55,7 @@ internal class DeveloperWorkspace(base: File, id: String) {
     }
 
     /** Publish only after every entry has been checked and copied. Outside observers see one rename. */
-    fun importZip(input: java.io.InputStream) {
+    fun importZip(input: java.io.InputStream, stripRoot: Boolean = false) {
         synchronized(lock) { resolve("", allowRoot = true) }
         val stage = Files.createTempDirectory(root.parent, ".agora-import-")
         try {
@@ -64,12 +64,25 @@ internal class DeveloperWorkspace(base: File, id: String) {
             val seen = mutableSetOf<String>()
             var total = 0L
             var files = 0
+            var archiveRoot: String? = null
             java.util.zip.ZipFile(archive.toFile()).use { zip ->
                 require(zip.size() in 1..4096) { "Expected 1 to 4096 ZIP entries" }
                 for (entry in zip.entries()) {
                     if (Thread.currentThread().isInterrupted) throw InterruptedException()
-                    val name = entry.name.removeSuffix("/")
-                    val parts = validateParts(name)
+                    val fullName = entry.name.removeSuffix("/")
+                    val fullParts = validateParts(fullName)
+                    val parts = if (stripRoot) {
+                        val prefix = fullParts.first()
+                        if (archiveRoot == null) archiveRoot = prefix
+                        require(archiveRoot == prefix) { "Expected a single archive root" }
+                        if (fullParts.size == 1) {
+                            require(entry.isDirectory && entry.size == 0L) { "Invalid archive root" }
+                            require(seen.add("")) { "Duplicate archive root" }
+                            continue
+                        }
+                        fullParts.drop(1)
+                    } else fullParts
+                    val name = parts.joinToString("/")
                     require(seen.add(name)) { "Duplicate ZIP path" }
                     val target = parts.fold(stage) { dir, part -> dir.resolve(part) }
                     if (entry.isDirectory) {

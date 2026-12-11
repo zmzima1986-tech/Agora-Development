@@ -51,6 +51,10 @@ internal fun encodeGitHubPath(path: String): String {
     return parts.joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
 }
 
+internal fun safeGitHubSourceDownload(url: URL): Boolean =
+    url.protocol == "https" && url.host.equals("codeload.github.com", true) &&
+        url.userInfo == null && (url.port == -1 || url.port == 443)
+
 internal fun safeGitHubDownload(url: URL): Boolean {
     val host = url.host.lowercase()
     return url.protocol == "https" && url.userInfo == null && (url.port == -1 || url.port == 443) &&
@@ -217,6 +221,26 @@ internal class ProjectGitHubApi(private val token: String) {
             }
             return out.toString("UTF-8")
         } finally { c.disconnect() }
+    }
+
+    fun importSnapshot(repo: String, sha: String, workspace: DeveloperWorkspace): JSONObject {
+        val commit = validateGitHubSha(sha)
+        val root = "/repos/$repo"
+        val meta = JSONObject(request("$root/git/commits/$commit"))
+        check(meta.getString("sha") == commit) { "Commit identity mismatch" }
+        val api = connection(URL("https://api.github.com$root/zipball/$commit"), true)
+        try {
+            check(api.responseCode == 302) { "GitHub source download HTTP ${api.responseCode}" }
+            val destination = URL(requireNotNull(api.getHeaderField("Location")) { "Missing source location" })
+            check(safeGitHubSourceDownload(destination)) { "Unrecognized GitHub source download host" }
+            val download = connection(destination, false)
+            try {
+                check(download.responseCode in 200..299) { "Source download failed" }
+                download.inputStream.use { workspace.importZip(it, stripRoot = true) }
+            } finally { download.disconnect() }
+        } finally { api.disconnect() }
+        return JSONObject().put("imported", true).put("commit_sha", commit)
+            .put("git_history", false).put("submodules_included", false)
     }
 
     fun downloadApk(repo: String, repositoryId: Long, runId: Long, artifactId: Long, directory: java.io.File): java.io.File {

@@ -1,0 +1,47 @@
+name: Developer focused checks
+
+on:
+  push:
+    branches: ["work/stage3"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: developer-focused-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Fetch sherpa-onnx AAR
+        run: bash ./.github/fetch-sherpa-aar.sh
+      - name: Focused developer tests
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :app:testFdroidDebugUnitTest --tests 'com.newoether.agora.developer.*' --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+          ./gradlew verifyKotlinFileSize :app:compilePlayDebugKotlin --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+      - name: Upload focused test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: developer-focused-reports
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+          if-no-files-found: warn
+          retention-days: 7

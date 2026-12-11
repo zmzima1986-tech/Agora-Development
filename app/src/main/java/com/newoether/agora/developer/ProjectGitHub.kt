@@ -69,6 +69,12 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
             }
             "branches", "workflows", "runs", "jobs", "artifacts", "logs", "remote_read" ->
                 api.inspect(repo, action, options).toString()
+            "import_snapshot" -> {
+                require(expectedId == actual) { "Repository changed after approval" }
+                kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
+                    api.importSnapshot(repo, options.sha, DeveloperWorkspace(base, id)).toString()
+                }
+            }
             "download_apk" -> {
                 require(expectedId == actual) { "Repository changed after approval" }
                 val runId = requireNotNull(options.runId)

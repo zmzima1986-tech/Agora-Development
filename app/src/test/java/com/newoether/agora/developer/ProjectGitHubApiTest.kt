@@ -26,6 +26,14 @@ class ProjectGitHubApiTest {
         assertTrue(runCatching { validateGitHubSha("g".repeat(40)) }.isFailure)
     }
 
+    @Test fun sourceDownloadRedirectsOnlyToCodeload() {
+        assertTrue(safeGitHubSourceDownload(URL("https://codeload.github.com/owner/repo/legacy.zip/sha")))
+        for (url in listOf("http://codeload.github.com/a", "https://codeload.github.com.evil.example/a",
+            "https://user@codeload.github.com/a", "https://codeload.github.com:444/a", "https://evil.example/a")) {
+            assertFalse(url, safeGitHubSourceDownload(URL(url)))
+        }
+    }
+
     @Test fun onlyHttpsGitHubActionsStorageCanReceiveUnauthenticatedDownload() {
         assertTrue(safeGitHubDownload(URL("https://results.actions.githubusercontent.com/log")))
         assertTrue(safeGitHubDownload(URL("https://runner.blob.core.windows.net/log")))
