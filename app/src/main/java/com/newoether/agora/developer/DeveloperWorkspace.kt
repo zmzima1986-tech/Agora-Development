@@ -19,7 +19,8 @@ internal data class ProjectPage(val text: String, val revision: String, val next
 /** Only this owner mutates the private tree. Shell and model never receive a writable host path. */
 internal class DeveloperWorkspace(base: File, id: String) {
     init { require(isDeveloperProject(id)) { "Invalid project ID" } }
-    private val root = File(File(base, "developer-projects"), id).toPath()
+    // Resolve only the trusted Android storage base; never follow project-directory links.
+    private val root = File(File(base.canonicalFile, "developer-projects"), id).toPath()
 
     companion object {
         const val MAX_BYTES = 256 * 1024
