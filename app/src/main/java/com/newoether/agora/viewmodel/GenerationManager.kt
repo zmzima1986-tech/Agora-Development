@@ -33,17 +33,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
-/** Preserve-Context Compact refuses tool rounds without persisting them; bound the retries. */
-internal const val MAX_REFUSED_TOOL_ROUNDS = 4
-
-internal suspend fun acquireGenerationForegroundLease(
-    managedExternally: Boolean,
-    acquire: suspend () -> Boolean,
-): Boolean {
-    if (managedExternally) return false
-    return acquire()
-}
-
 class GenerationManager(
     private val app: Application,
     private val conversations: com.newoether.agora.data.repository.ConversationRepository,
@@ -158,6 +147,7 @@ class GenerationManager(
         providerInstances: Map<String, LlmProvider>,
         generationJob: kotlinx.coroutines.Job?,
         callbacks: GenerationCallbacks,
+        taskKind: String? = null,
         streamScope: StreamScope? = null,
         requestTrace: com.newoether.agora.api.HttpClient.RequestTrace? = null,
     ): GenerationExecutionResult =
@@ -190,6 +180,9 @@ class GenerationManager(
                 DebugLog.e("AgoraVM", "Failed to persist streaming checkpoint", error)
             },
         )
+        val task = taskKind?.takeIf { !config.rejectToolCalls && com.newoether.agora.developer.isDeveloperProject(conversationId) }
+            ?.let { DeveloperTaskRun(DeveloperTaskJournal(app.noBackupFilesDir, conversationId), runId, it, config.modelId) }
+        var taskStarted = false
         var terminalPersisted = false
         var terminalConversationVisible: Boolean? = null
         var terminalOutputText = ""
@@ -230,6 +223,8 @@ class GenerationManager(
             }
             modelRunSequence = placeholder.runSequence
             parentId = placeholder.parentId
+            task?.begin(parentId, modelMessageId)
+            taskStarted = task != null
             requestTrace?.mark("generation_state_ready")
             foregroundLeaseAcquired = acquireGenerationForegroundLease(
                 managedExternally = ctx.foregroundServiceManagedExternally,
@@ -343,6 +338,7 @@ class GenerationManager(
                 val calls = completedToolCalls.values.toList()
                 completedToolCalls.clear()
                 output.currentStatus = MessageStatus.TOOL_CALLING
+                task?.beforeBatch()
                 val outcome = toolBatchEffects.execute(
                     request = AuthorizedToolBatchRequest(
                         effect = batchEffect,
@@ -554,10 +550,12 @@ class GenerationManager(
                     // Refused rounds stay in memory: they are protocol filler for this request
                     // only and must never become history after the Compact boundary.
                     if (!rejectToolCalls) {
+                        task?.staging(round.lastResultId)
                         conversations.appendToolRoundToRun(
                             messages = round.entities,
                             expectedPass = commitIdentity.pass,
                         )
+                        task?.committed(round.lastResultId)
                     }
                 }
                 if (!rejectToolCalls) {
@@ -750,6 +748,7 @@ class GenerationManager(
                         )
                         if (outcome is GenerationRunFinalizationOutcome.Settled) {
                             terminalPersisted = outcome.terminalPersisted
+                            if (terminalPersisted && taskStarted) task?.finish(output.currentStatus)
                             // Keep the exact final snapshot as the overlay even when Room failed.
                             // It remains non-authoritative, but gives a later explicit Stop the
                             // complete content to persist instead of an older SENDING checkpoint.

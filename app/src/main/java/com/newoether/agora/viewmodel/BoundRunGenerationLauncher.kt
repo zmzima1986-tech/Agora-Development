@@ -127,6 +127,7 @@ internal class BoundRunGenerationLauncher(
                         }
                     },
                 ),
+                taskKind = request.requestKind.takeIf { it == "chat" || it == "queued_guidance" || it.startsWith("developer_resume:") },
                 streamScope = state.streamScope,
                 requestTrace = requestTrace,
             )

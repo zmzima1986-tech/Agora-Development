@@ -1,0 +1,83 @@
+package com.newoether.agora.viewmodel
+
+import android.util.AtomicFile
+import com.newoether.agora.developer.isDeveloperProject
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+/** References to Room history only. Provider configuration, tool arguments and results stay out of this file. */
+@Serializable
+internal data class DeveloperTaskPoint(
+    val task: String,
+    val run: String,
+    val model: String,
+    val anchor: String,
+    val phase: String = "active",
+    val inFlight: Boolean = false,
+    val stagedResult: String? = null,
+    val rounds: Int = 0,
+    val reason: String = "",
+)
+
+internal class DeveloperTaskJournal(base: File, project: String) {
+    init { require(isDeveloperProject(project)) }
+    private val file = AtomicFile(File(base, "developer-autonomy/$project.json"))
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private fun read(): DeveloperTaskPoint? {
+        val stream = try { file.openRead() } catch (e: java.io.FileNotFoundException) {
+            if (file.baseFile.exists()) throw e
+            return null
+        }
+        return stream.use { json.decodeFromString<DeveloperTaskPoint>(it.readBytes().decodeToString()) }
+    }
+    private fun write(point: DeveloperTaskPoint) {
+        val out = file.startWrite()
+        try {
+            out.write(json.encodeToString(point).toByteArray())
+            file.finishWrite(out)
+        } catch (e: Throwable) { file.failWrite(out); throw e }
+    }
+    suspend fun snapshot() = withContext(Dispatchers.IO) { synchronized(lock) { read() } }
+    suspend fun change(update: (DeveloperTaskPoint?) -> DeveloperTaskPoint) =
+        withContext(Dispatchers.IO) { synchronized(lock) { update(read()).also(::write) } }
+
+    companion object { private val lock = Any() }
+}
+
+internal class DeveloperTaskRun(private val journal: DeveloperTaskJournal, private val run: String,
+    private val kind: String, private val model: String) {
+    suspend fun begin(parent: String?, placeholder: String) = journal.change { old ->
+        if (kind.startsWith("developer_resume:")) {
+            check(old != null && kind.substringAfter(':') == old.run && parent == old.anchor &&
+                !old.inFlight && old.phase == "resuming") { "Контрольная точка задачи изменилась" }
+            old.copy(run = run, anchor = placeholder, phase = "active", reason = "")
+        } else DeveloperTaskPoint(run, run, model, placeholder)
+    }
+
+    private suspend fun owned(edit: (DeveloperTaskPoint) -> DeveloperTaskPoint) = journal.change {
+        check(it != null && it.run == run) { "Задача уже сменила владельца" }
+        edit(it)
+    }
+    suspend fun beforeBatch() = owned {
+        check(it.phase == "active" && !it.inFlight) { "Исполнение задачи приостановлено" }
+        it.copy(inFlight = true)
+    }
+    suspend fun staging(id: String) = owned { check(it.inFlight); it.copy(stagedResult = id) }
+    suspend fun committed(id: String) = owned {
+        check(it.stagedResult == id)
+        it.copy(anchor = id, inFlight = false, stagedResult = null, rounds = it.rounds + 1)
+    }
+    suspend fun finish(status: com.newoether.agora.model.MessageStatus) = owned {
+        when {
+            it.phase != "active" -> it
+            it.inFlight -> it.copy(phase = "review", reason = "Проверьте результат незавершённой операции")
+            status == com.newoether.agora.model.MessageStatus.SUCCESS -> it.copy(phase = "done")
+            status == com.newoether.agora.model.MessageStatus.STOPPED -> it.copy(phase = "stopped")
+            else -> it.copy(phase = "paused", reason = "Генерация остановилась с ошибкой")
+        }
+    }
+}
