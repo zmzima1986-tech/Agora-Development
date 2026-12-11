@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [master, "developer/**"]
+    branches: [master, "developer/release"]
   pull_request:
     branches: [master]
   workflow_dispatch:
@@ -34,6 +34,8 @@ jobs:
           packages: "platform-tools"
 
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.event_name == 'pull_request' }}
 
       - name: Fetch sherpa-onnx AAR
         run: bash ./.github/fetch-sherpa-aar.sh
@@ -42,13 +44,13 @@ jobs:
         timeout-minutes: 35
         run: |
           chmod +x ./gradlew
-          ./gradlew -p build-logic test --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
-          ./gradlew :app:testFdroidDebugUnitTest :core:model:test :core:contracts:test :core:presentation:test :data:database:test :provider:cloud:test verifyKotlinFileSize --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+          ./gradlew -p build-logic test --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+          ./gradlew :app:testFdroidDebugUnitTest :core:model:test :core:contracts:test :core:presentation:test :data:database:test :provider:cloud:test verifyKotlinFileSize --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
 
       - name: Check Play flavor behavior
         timeout-minutes: 12
         run: |
-          ./gradlew :app:testPlayDebugUnitTest --tests 'com.newoether.agora.sandbox.PlaySandboxFlavorTest' --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+          ./gradlew :app:testPlayDebugUnitTest --tests 'com.newoether.agora.sandbox.PlaySandboxFlavorTest' --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
 
       - name: Upload test reports
         if: ${{ always() }}
@@ -124,13 +126,66 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build sherpa-onnx AAR from source
-        # F-Droid does not accept the prebuilt static-link AAR; the release APK
-        # must ship the source-built one (the F-Droid recipe runs this same
-        # script with SHERPA_ONNX_SRC pointing at its srclibs checkout).
+      - name: Identify native cache inputs
+        id: sherpa-inputs
+        if: github.repository == 'zmzima1986-tech/Agora-Development' && github.event_name == 'push' && github.ref == 'refs/heads/developer/release'
+        shell: bash
         run: |
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
-          bash ./.github/build-sherpa-aar.sh
+          set -euo pipefail
+          version=$(sed -n 's/^SHERPA_VERSION="\([0-9.]*\)"$/\1/p' .github/build-sherpa-aar.sh)
+          test -n "$version"
+          fingerprint=$(
+            {
+              sha256sum .github/build-sherpa-aar.sh gradle/libs.versions.toml
+              sha256sum "$ANDROID_HOME/ndk/28.2.13676358/source.properties"
+              java -version 2>&1
+              printf '%s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}" "$(uname -m)"
+            } | sha256sum | cut -d' ' -f1
+          )
+          echo "key=sherpa-source-v1-$fingerprint" >> "$GITHUB_OUTPUT"
+          echo "aar=app/libs/sherpa-onnx-$version.aar" >> "$GITHUB_OUTPUT"
+
+      - name: Restore previously source-built Sherpa AAR
+        id: sherpa-cache
+        if: steps.sherpa-inputs.outcome == 'success'
+        uses: actions/cache/restore@v4
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/agora-sherpa-cache
+          key: ${{ steps.sherpa-inputs.outputs.key }}
+
+      - name: Build or reuse Sherpa-ONNX AAR from pinned sources
+        shell: bash
+        env:
+          AAR_PATH: ${{ steps.sherpa-inputs.outputs.aar }}
+          EXACT_CACHE_HIT: ${{ steps.sherpa-cache.outputs.cache-hit }}
+        run: |
+          set -euo pipefail
+          cache="$RUNNER_TEMP/agora-sherpa-cache"
+          verify_aar() {
+            local archive="$1"
+            local entries
+            unzip -tq "$archive" >/dev/null &&
+              entries=$(unzip -Z1 "$archive") &&
+              grep -Fxq 'jni/arm64-v8a/libsherpa-onnx-jni.so' <<< "$entries" &&
+              grep -Fxq 'jni/x86_64/libsherpa-onnx-jni.so' <<< "$entries"
+          }
+          if [[ "$EXACT_CACHE_HIT" == true && -n "$AAR_PATH" && -f "$cache/sherpa.aar" && -f "$cache/sha256" ]] &&
+             [[ "$(sha256sum "$cache/sherpa.aar" | cut -d' ' -f1)" == "$(cat "$cache/sha256")" ]] &&
+             verify_aar "$cache/sherpa.aar"; then
+            mkdir -p app/libs
+            cp "$cache/sherpa.aar" "$AAR_PATH"
+            echo "Reused source-built Sherpa AAR with exact input fingerprint and verified checksum."
+          else
+            export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+            bash ./.github/build-sherpa-aar.sh
+            if [[ -n "$AAR_PATH" ]]; then
+              verify_aar "$AAR_PATH"
+              mkdir -p "$cache"
+              cp "$AAR_PATH" "$cache/sherpa.aar"
+              sha256sum "$cache/sherpa.aar" | cut -d' ' -f1 > "$cache/sha256"
+            fi
+          fi
 
       - name: Build PRoot runtime
         # Pin the NDK explicitly: runners predefine ANDROID_NDK_HOME pointing
@@ -196,3 +251,11 @@ jobs:
         with:
           name: agora-fdroid-release
           path: app/build/outputs/apk/fdroid/release/*.apk
+
+      - name: Save verified source-built Sherpa AAR cache
+        if: success() && steps.sherpa-inputs.outcome == 'success' && steps.sherpa-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/agora-sherpa-cache
+          key: ${{ steps.sherpa-inputs.outputs.key }}

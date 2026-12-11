@@ -2,7 +2,7 @@ name: Developer focused checks
 
 on:
   push:
-    branches: ["work/stage3"]
+    branches: ["work/**"]
   workflow_dispatch:
 
 permissions:
@@ -28,13 +28,15 @@ jobs:
         with:
           packages: "platform-tools"
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - name: Fetch sherpa-onnx AAR
         run: bash ./.github/fetch-sherpa-aar.sh
       - name: Focused developer tests
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:testFdroidDebugUnitTest --tests 'com.newoether.agora.developer.*' --tests 'com.newoether.agora.ui.workspacepanel.*' --tests 'com.newoether.agora.ui.chat.ChatDrawerHostTest' --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
-          ./gradlew verifyKotlinFileSize :app:compilePlayDebugKotlin --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+          ./gradlew :app:testFdroidDebugUnitTest --tests 'com.newoether.agora.developer.*' --tests 'com.newoether.agora.ui.workspacepanel.*' --tests 'com.newoether.agora.ui.chat.ChatDrawerHostTest' --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+          ./gradlew verifyKotlinFileSize :app:compilePlayDebugKotlin --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
       - name: Upload focused test reports
         if: always()
         uses: actions/upload-artifact@v4
