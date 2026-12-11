@@ -35,7 +35,7 @@ private fun operation(name: String, args: String): Operation {
                 listOf("ls ", "wc ", "sha256sum ").any(command::startsWith)
         }
         "project_android" -> action in setOf("environment", "inspect_apk")
-        "project_terminal" -> action in setOf("list", "status", "output", "wait")
+        "project_terminal" -> action in setOf("list", "status", "output", "wait", "tail")
         "project_github" -> action in setOf("account", "repositories", "repository", "branches", "branch_tip",
             "remote_read", "workflows", "runs", "jobs", "logs", "artifacts", "builds", "run", "wait_run")
         else -> false
