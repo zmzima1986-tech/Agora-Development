@@ -58,7 +58,8 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
         for state in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-apply rebase-merge sequencer index.lock; do
             test ! -e ".git/${'$'}state"
         done
-        test ! -e .git/info/grafts && test ! -e .git/shallow
+        test ! -e .git/info/grafts
+        test ! -e .git/shallow
     """.trimIndent()
 
     suspend fun push(branchName: String, localHead: String, remoteHead: String, revalidate: suspend () -> Unit): JSONObject = staged { stage ->
@@ -84,11 +85,21 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
         """.trimIndent()
         sandbox.projectGitStep(projectId, stage, false, script)
         runInterruptible(Dispatchers.IO) {
-            File(stage, "proof").inputStream().use { verifyProjectGitAncestry(it, old, new) }
+            openGuestGitFile(stage, "proof").use { verifyProjectGitAncestry(it, old, new) }
         }
-        revalidate()
-        currentCoroutineContext().ensureActive()
-        runInterruptible(Dispatchers.IO) { wire.push(branch, old, new, File(stage, "outgoing.pack")) }
+        // The guest may change its output after it exits. Authorize and send one private snapshot.
+        val snapshot = File.createTempFile("git-pack-", ".tmp", base)
+        try {
+            runInterruptible(Dispatchers.IO) {
+                openGuestGitFile(stage, "outgoing.pack").use { input ->
+                    snapshot.outputStream().use { out -> ProjectGitWire.copyGitBytes(input, out, ProjectGitWire.MAX_PACK) }
+                }
+                verifyProjectGitPack(snapshot)
+            }
+            revalidate()
+            currentCoroutineContext().ensureActive()
+            runInterruptible(Dispatchers.IO) { wire.push(branch, old, new, snapshot) }
+        } finally { snapshot.delete() }
         JSONObject().put("action", "push").put("repository", repo).put("branch", branch).put("head", new)
     }
 
@@ -100,10 +111,12 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
         currentCoroutineContext().ensureActive()
         val script = """
             ${localGuard(branch, old)}
-            test -z "$(g status --porcelain --untracked-files=all --ignore-submodules=none)"
+            dirty=$(g status --porcelain --untracked-files=all --ignore-submodules=none)
+            test -z "${'$'}dirty"
             g index-pack --stdin --strict < /mnt/agora-wire/incoming.pack
             g merge-base --is-ancestor '$old' '$new'
             g -c merge.autoStash=false merge --ff-only --no-overwrite-ignore --no-edit '$new'
+            test "$(g rev-parse HEAD)" = '$new'
             g update-ref 'refs/remotes/origin/$branch' '$new'
         """.trimIndent()
         DeveloperWorkspace(base, projectId).whileGitWrites {

@@ -84,7 +84,7 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
                 ProjectGitTransfer(base, id, requireNotNull(sandbox) { "F-Droid Linux required" }, repo, token)
                     .push(options.branch, options.localHead, options.sha) {
                         val fresh = JSONObject(perform("repository"))
-                        require(fresh.getLong("id") == actual && fresh.getString("repository") == repo &&
+                        require(fresh.getLong("id") == actual && fresh.getString("repository").equals(repo, true) &&
                             fresh.getString("default_branch") != options.branch) { "Repository or default branch changed" }
                     }.toString()
             }

@@ -60,6 +60,8 @@ internal class DeveloperWorkspace(base: File, id: String) {
 
     internal fun publishClone(staged: File) = synchronized(lock) {
         requireEmptyForClone()
+        require(staged.absoluteFile == staged.canonicalFile && Files.isDirectory(staged.toPath(), NOFOLLOW_LINKS) &&
+            Files.isDirectory(staged.toPath().resolve(".git"), NOFOLLOW_LINKS)) { "Invalid staged checkout" }
         Files.move(staged.toPath(), root, ATOMIC_MOVE, REPLACE_EXISTING)
         Unit
     }

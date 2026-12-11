@@ -408,7 +408,7 @@ class ProotSandboxManager internal constructor(
                 check(prepareAvailability()) { "Linux is unavailable" }
                 val dir = if (clone) File(stage, "checkout").also { check(it.mkdir()) } else workspace.linuxDirectory()
                 val result = SandboxProcessRunner.execute(runner().builder(script, homeMountPath, dir, stage), 120000)
-                check(result.exitCode == 0) { "Local Git operation failed (exit ${result.exitCode}): ${result.stdout.takeLast(1200)}" }
+                check(result.exitCode == 0) { "Local Git operation failed (exit ${result.exitCode}); inspect git status before retrying" }
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 if (clone) workspace.publishClone(dir)
             }

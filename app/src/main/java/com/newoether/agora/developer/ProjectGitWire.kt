@@ -11,7 +11,7 @@ import java.net.URL
 /** Git v0 smart HTTP, single bound GitHub origin. Only the Android process authenticates. */
 internal class ProjectGitWire(private val repo: String, private val token: String) {
     init {
-        require(repo.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}")))
+        require(repo.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")) && repo.substringAfter('/') !in setOf(".", ".."))
     }
 
     private fun open(service: String, advertise: Boolean): HttpURLConnection {
@@ -47,8 +47,14 @@ internal class ProjectGitWire(private val repo: String, private val token: Strin
             body(c, "application/x-$service-advertisement").use { input ->
                 check(input.packet()?.toString(Charsets.UTF_8) == "# service=$service\n" && input.packet() == null)
                 repeat(100000) {
-                    val line = input.packet()?.toString(Charsets.UTF_8)?.substringBefore('\u0000')?.trimEnd('\n')
+                    val advertised = input.packet()?.toString(Charsets.UTF_8)?.trimEnd('\n')
                         ?: error("Branch is absent on GitHub")
+                    if (it == 0 && service == "git-receive-pack") {
+                        require("report-status" in advertised.substringAfter('\u0000', "").split(' ')) {
+                            "GitHub does not advertise push status"
+                        }
+                    }
+                    val line = advertised.substringBefore('\u0000')
                     if (line.substringAfter(' ') == ref) return validateGitHubSha(line.substringBefore(' '))
                 }
                 error("Git advertisement exceeds limit")
