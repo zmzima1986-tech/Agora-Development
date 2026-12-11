@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agora_ws_title">Developer</string>
+    <string name="agora_ws_open">打开工作区</string>
+    <string name="agora_ws_back">返回聊天</string>
+    <string name="agora_ws_no_project">未选择项目。</string>
+    <string name="agora_ws_disconnected">工作区数据尚未连接。</string>
+    <string name="agora_ws_refresh">刷新</string>
+    <string name="agora_ws_terminal">终端</string>
+    <string name="agora_ws_github">GitHub</string>
+    <string name="agora_ws_files">文件</string>
+    <string name="agora_ws_tasks">任务</string>
+    <string name="agora_ws_build">构建</string>
+    <string name="agora_ws_loading">正在加载…</string>
+    <string name="agora_ws_error">错误：%1$s</string>
+    <string name="agora_ws_stop">停止执行</string>
+    <string name="agora_ws_command">输入命令</string>
+    <string name="agora_ws_run">运行命令</string>
+    <string name="agora_ws_read_only">只读视图。命令执行尚未连接。</string>
+    <string name="agora_ws_follow">跟随输出</string>
+    <string name="agora_ws_log_limited">仅显示最新输出。完整日志保留在原始数据源中。</string>
+    <string name="agora_ws_no_output">暂无输出。</string>
+    <string name="agora_ws_unknown">未知</string>
+    <string name="agora_ws_repo">仓库</string>
+    <string name="agora_ws_branch">分支</string>
+    <string name="agora_ws_head">HEAD 提交</string>
+    <string name="agora_ws_changes">工作树</string>
+    <string name="agora_ws_dirty">存在更改</string>
+    <string name="agora_ws_clean">无更改</string>
+    <string name="agora_ws_commits">提交</string>
+    <string name="agora_ws_no_records">暂无记录。</string>
+    <string name="agora_ws_queued">排队中</string>
+    <string name="agora_ws_running">运行中</string>
+    <string name="agora_ws_succeeded">成功</string>
+    <string name="agora_ws_failed">失败</string>
+    <string name="agora_ws_cancelled">已取消</string>
+    <string name="agora_ws_build_status">构建状态</string>
+    <string name="agora_ws_run_id">运行 ID</string>
+    <string name="agora_ws_artifacts">构建产物</string>
+    <string name="agora_ws_expand">Expand Terminal</string>
+    <string name="agora_ws_collapse">Collapse Terminal</string>
+</resources>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agora_ws_title">Developer</string>
+    <string name="agora_ws_open">作業スペースを開く</string>
+    <string name="agora_ws_back">チャットに戻る</string>
+    <string name="agora_ws_no_project">プロジェクトが選択されていません。</string>
+    <string name="agora_ws_disconnected">作業データが接続されていません。</string>
+    <string name="agora_ws_refresh">更新</string>
+    <string name="agora_ws_terminal">ターミナル</string>
+    <string name="agora_ws_github">GitHub</string>
+    <string name="agora_ws_files">ファイル</string>
+    <string name="agora_ws_tasks">タスク</string>
+    <string name="agora_ws_build">ビルド</string>
+    <string name="agora_ws_loading">読み込み中…</string>
+    <string name="agora_ws_error">エラー：%1$s</string>
+    <string name="agora_ws_stop">実行を停止</string>
+    <string name="agora_ws_command">コマンドを入力</string>
+    <string name="agora_ws_run">コマンドを実行</string>
+    <string name="agora_ws_read_only">読み取り専用です。コマンド実行は接続されていません。</string>
+    <string name="agora_ws_follow">出力を追跡</string>
+    <string name="agora_ws_log_limited">最新の出力のみ表示しています。完全なログは元の管理元に残ります。</string>
+    <string name="agora_ws_no_output">まだ出力がありません。</string>
+    <string name="agora_ws_unknown">不明</string>
+    <string name="agora_ws_repo">リポジトリ</string>
+    <string name="agora_ws_branch">ブランチ</string>
+    <string name="agora_ws_head">HEAD コミット</string>
+    <string name="agora_ws_changes">作業ツリー</string>
+    <string name="agora_ws_dirty">変更あり</string>
+    <string name="agora_ws_clean">変更なし</string>
+    <string name="agora_ws_commits">コミット</string>
+    <string name="agora_ws_no_records">記録がありません。</string>
+    <string name="agora_ws_queued">待機中</string>
+    <string name="agora_ws_running">実行中</string>
+    <string name="agora_ws_succeeded">成功</string>
+    <string name="agora_ws_failed">失敗</string>
+    <string name="agora_ws_cancelled">キャンセル済み</string>
+    <string name="agora_ws_build_status">ビルド状態</string>
+    <string name="agora_ws_run_id">実行 ID</string>
+    <string name="agora_ws_artifacts">成果物</string>
+    <string name="agora_ws_expand">Expand Terminal</string>
+    <string name="agora_ws_collapse">Collapse Terminal</string>
+</resources>

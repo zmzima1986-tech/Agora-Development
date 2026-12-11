@@ -1,0 +1,12 @@
+<resources>
+    <string name="developer_title">開発</string>
+    <string name="developer_project_name">プロジェクト名</string>
+    <string name="developer_create_project">プロジェクトを作成</string>
+    <string name="developer_chat">プロジェクトのチャットを開く</string>
+    <string name="developer_file_path">ファイルの相対パス</string>
+    <string name="developer_new_file">新しいファイル</string>
+    <string name="developer_command">コマンド</string>
+    <string name="developer_run">実行</string>
+    <string name="developer_import_zip">ZIP を読み込む</string>
+    <string name="developer_connect_github">Connect GitHub</string>
+</resources>

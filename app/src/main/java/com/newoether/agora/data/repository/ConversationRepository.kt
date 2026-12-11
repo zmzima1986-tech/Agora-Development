@@ -144,8 +144,11 @@ class ConversationRepository(
     suspend fun getConversation(id: String): ChatEntity? =
         chatDao.getConversation(id)
 
-    suspend fun createConversation(title: String, systemPromptId: String? = null, modelId: String? = null): String {
-        val id = java.util.UUID.randomUUID().toString()
+    suspend fun createConversation(title: String, systemPromptId: String? = null, modelId: String? = null,
+        developerProject: Boolean = false,
+    ): String {
+        val uuid = java.util.UUID.randomUUID().toString()
+        val id = if (developerProject) com.newoether.agora.developer.DEVELOPER_PREFIX + uuid else uuid
         val now = System.currentTimeMillis()
         chatDao.upsertConversation(
             ChatEntity(

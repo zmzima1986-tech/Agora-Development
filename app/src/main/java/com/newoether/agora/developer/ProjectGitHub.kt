@@ -1,0 +1,108 @@
+package com.newoether.agora.developer
+
+import android.util.AtomicFile
+import com.newoether.agora.util.SecretCrypto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Device-private binding. Only explicit UI entry may supply a credential or change this binding. */
+internal class ProjectGitHub(base: File, id: String) {
+    init { require(isDeveloperProject(id)) }
+    private val file = File(base, "developer-github/$id.json")
+    private val slug = Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
+    private val archiveId = 1491465051L
+
+    suspend fun bind(repository: String, token: String) = withContext(Dispatchers.IO) {
+        require(slug.matches(repository) && repository.substringAfter('/') !in setOf(".", ".."))
+        require(token.isNotBlank() && token.length <= 512 && token.none(Char::isWhitespace))
+        val meta = request(repository, "", token)
+        require(meta.getString("full_name").equals(repository, true))
+        val encrypted = synchronized(SecretCrypto) { SecretCrypto.encrypt(token) }
+        check(encrypted != token && SecretCrypto.isEncrypted(encrypted)) { "Android Keystore unavailable" }
+        val record = JSONObject().put("repo", repository).put("id", meta.getLong("id")).put("secret", encrypted)
+        synchronized(ProjectGitHub::class.java) {
+            file.parentFile?.mkdirs()
+            val atomic = AtomicFile(file)
+            val out = atomic.startWrite()
+            try { out.write(record.toString().toByteArray()); atomic.finishWrite(out) }
+            catch (e: Exception) { atomic.failWrite(out); throw e }
+        }
+        Unit
+    }
+
+    suspend fun perform(action: String, branch: String = "", expectedId: Long? = null): String = withContext(Dispatchers.IO) {
+        val record = synchronized(ProjectGitHub::class.java) { JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8)) }
+        val repo = record.getString("repo")
+        require(slug.matches(repo))
+        val token = SecretCrypto.decrypt(record.getString("secret"))
+        check(token.isNotBlank()) { "Reconnect GitHub" }
+        val meta = request(repo, "", token)
+        val actual = meta.getLong("id")
+        check(actual == record.getLong("id") && meta.getString("full_name").equals(repo, true)) { "Repository identity changed" }
+        when (action) {
+            "repository" -> JSONObject().put("repository", meta.getString("full_name"))
+                .put("id", actual).put("default_branch", meta.getString("default_branch")).put("private", meta.getBoolean("private")).toString()
+            "builds" -> {
+                val rows = request(repo, "/actions/workflows/build.yml/runs?per_page=5", token).getJSONArray("workflow_runs")
+                val result = org.json.JSONArray()
+                for (i in 0 until rows.length()) {
+                    val row = rows.getJSONObject(i)
+                    result.put(JSONObject().apply {
+                        for (key in listOf("id", "status", "conclusion", "head_sha", "head_branch", "html_url")) put(key, row.opt(key))
+                    })
+                }
+                JSONObject().put("runs", result).toString()
+            }
+            "build" -> {
+                require(expectedId == actual) { "Repository changed after approval" }
+                require(actual != archiveId && !repo.equals("zmzima1986-tech/Agora-Backup", true)) { "Protected archive" }
+                require(branch.matches(Regex("[A-Za-z0-9][A-Za-z0-9_./-]{0,160}")) && ".." !in branch)
+                require(branch != meta.getString("default_branch")) { "Choose a development branch" }
+                val accepted = request(repo, "/actions/workflows/build.yml/dispatches", token, JSONObject().put("ref", branch))
+                JSONObject().put("accepted", true).put("branch", branch).apply {
+                    if (accepted.has("workflow_run_id")) put("run_id", accepted.getLong("workflow_run_id"))
+                }.toString()
+            }
+            else -> error("Unknown GitHub operation")
+        }
+    }
+
+    private fun request(repo: String, suffix: String, token: String, body: JSONObject? = null): JSONObject {
+        val c = URL("https://api.github.com/repos/$repo$suffix").openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 10000
+            c.readTimeout = 15000
+            c.instanceFollowRedirects = false
+            c.setRequestProperty("Accept", "application/vnd.github+json")
+            c.setRequestProperty("Authorization", "Bearer $token")
+            c.setRequestProperty("User-Agent", "Agora-Developer")
+            if (body != null) {
+                c.requestMethod = "POST"
+                c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/json")
+                val bytes = body.toString().toByteArray()
+                c.setFixedLengthStreamingMode(bytes.size)
+                c.outputStream.use { it.write(bytes) }
+            }
+            val status = c.responseCode
+            check(status in 200..299) { "GitHub HTTP $status" }
+            if (status == 204) return JSONObject()
+            val bytes = ByteArrayOutputStream()
+            c.inputStream.use { input ->
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    check(bytes.size() + n <= 1024 * 1024) { "GitHub response exceeds limit" }
+                    bytes.write(buffer, 0, n)
+                }
+            }
+            return if (bytes.size() == 0) JSONObject() else JSONObject(bytes.toString("UTF-8"))
+        } finally { c.disconnect() }
+    }
+}

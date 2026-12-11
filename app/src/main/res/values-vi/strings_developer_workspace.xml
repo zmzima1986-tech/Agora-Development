@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agora_ws_title">Developer</string>
+    <string name="agora_ws_open">Mở không gian làm việc</string>
+    <string name="agora_ws_back">Trở lại trò chuyện</string>
+    <string name="agora_ws_no_project">Chưa chọn dự án.</string>
+    <string name="agora_ws_disconnected">Dữ liệu không gian làm việc chưa được kết nối.</string>
+    <string name="agora_ws_refresh">Làm mới</string>
+    <string name="agora_ws_terminal">Terminal</string>
+    <string name="agora_ws_github">GitHub</string>
+    <string name="agora_ws_files">Tệp</string>
+    <string name="agora_ws_tasks">Tác vụ</string>
+    <string name="agora_ws_build">Bản dựng</string>
+    <string name="agora_ws_loading">Đang tải…</string>
+    <string name="agora_ws_error">Lỗi: %1$s</string>
+    <string name="agora_ws_stop">Dừng thực thi</string>
+    <string name="agora_ws_command">Nhập lệnh</string>
+    <string name="agora_ws_run">Chạy lệnh</string>
+    <string name="agora_ws_read_only">Chỉ đọc. Chức năng thực thi lệnh chưa được kết nối.</string>
+    <string name="agora_ws_follow">Theo dõi đầu ra</string>
+    <string name="agora_ws_log_limited">Chỉ hiển thị đầu ra gần nhất. Nhật ký đầy đủ vẫn nằm ở nguồn ban đầu.</string>
+    <string name="agora_ws_no_output">Chưa có đầu ra.</string>
+    <string name="agora_ws_unknown">Không rõ</string>
+    <string name="agora_ws_repo">Kho mã nguồn</string>
+    <string name="agora_ws_branch">Nhánh</string>
+    <string name="agora_ws_head">Commit HEAD</string>
+    <string name="agora_ws_changes">Cây làm việc</string>
+    <string name="agora_ws_dirty">Có thay đổi</string>
+    <string name="agora_ws_clean">Không có thay đổi</string>
+    <string name="agora_ws_commits">Commit</string>
+    <string name="agora_ws_no_records">Không có bản ghi.</string>
+    <string name="agora_ws_queued">Đang chờ</string>
+    <string name="agora_ws_running">Đang chạy</string>
+    <string name="agora_ws_succeeded">Thành công</string>
+    <string name="agora_ws_failed">Thất bại</string>
+    <string name="agora_ws_cancelled">Đã hủy</string>
+    <string name="agora_ws_build_status">Trạng thái bản dựng</string>
+    <string name="agora_ws_run_id">ID lần chạy</string>
+    <string name="agora_ws_artifacts">Tệp kết quả</string>
+    <string name="agora_ws_expand">Expand Terminal</string>
+    <string name="agora_ws_collapse">Collapse Terminal</string>
+</resources>

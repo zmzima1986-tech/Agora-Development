@@ -14,6 +14,8 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(keystorePropertiesFile.reader())
 }
 
+val developerInstall = providers.gradleProperty("agoraDevelopmentInstall").orNull == "true"
+
 android {
     namespace = "com.newoether.agora"
     testOptions.unitTests.isIncludeAndroidResources = true
@@ -33,11 +35,15 @@ android {
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
-        applicationId = "com.newoether.agora"
+        applicationId = if (developerInstall) {
+            "com.newoether.agora.development"
+        } else {
+            "com.newoether.agora"
+        }
         minSdk = 26
         targetSdk = 36
-        versionCode = 37
-        versionName = "2.3.4"
+        versionCode = if (developerInstall) 38 else 37
+        versionName = if (developerInstall) "2.3.4-dev.1" else "2.3.4"
 
 
         ndk {
@@ -54,6 +60,13 @@ android {
     }
 
     signingConfigs {
+        create("developerRelease") {
+            storeFile = providers.environmentVariable("AGORA_DEV_SIGNING_STORE").orNull?.let { file(it) }
+            storePassword = providers.environmentVariable("AGORA_DEV_SIGNING_PASSWORD").orNull
+            keyAlias = "agora-developer"
+            keyPassword = storePassword
+            storeType = "PKCS12"
+        }
         create("release") {
             storeFile = file(keystoreProperties.getProperty("storeFile", "."))
             storePassword = keystoreProperties.getProperty("storePassword", "")
@@ -75,7 +88,7 @@ android {
             }
         }
         release {
-            signingConfig = releaseSigning
+            signingConfig = if (developerInstall) signingConfigs.getByName("developerRelease") else releaseSigning
             // R8 shrinks and optimizes release code; keep rules live in proguard-rules.pro.
             isMinifyEnabled = true
             proguardFiles(

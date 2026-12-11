@@ -96,6 +96,7 @@ internal fun ChatTopBar(
     onOpenDrawer: () -> Unit,
     onForkConversation: () -> Unit,
     onNewChat: () -> Unit,
+    onOpenWorkspace: (() -> Unit)? = null,
 ) {
     val currentConversationId by viewModel.currentConversationId.collectAsState()
     val currentConversation by viewModel.currentConversation.collectAsState()
@@ -168,6 +169,7 @@ internal fun ChatTopBar(
             }
         },
         onNewChat = onNewChat,
+        onOpenWorkspace = onOpenWorkspace,
     )
 }
 
@@ -208,6 +210,7 @@ internal fun ChatTopBar(
     onRenameConversation: (String) -> Unit = {},
     onDeleteConversation: (String) -> Unit = {},
     onNewChat: () -> Unit,
+    onOpenWorkspace: (() -> Unit)? = null,
     trailingActions: (@Composable RowScope.() -> Unit)? = null,
     newChatEnabled: Boolean = true,
     newChatDescription: String? = null,
@@ -569,6 +572,7 @@ internal fun ChatTopBar(
                     ) {
                         Spacer(modifier = Modifier.width(chatTopBarButtonInset))
                         if (trailingActions != null) trailingActions() else {
+                        onOpenWorkspace?.let { com.newoether.agora.ui.workspacepanel.OpenDeveloperWorkspaceButton(it) }
                         IconButton(onClick = onNewChat, enabled = newChatEnabled, modifier = Modifier.size(chatTopBarButtonSize)) {
                             Icon(Icons.Rounded.Add, contentDescription = newChatDescription ?: stringResource(R.string.new_chat), modifier = Modifier.size(30.dp))
                         }

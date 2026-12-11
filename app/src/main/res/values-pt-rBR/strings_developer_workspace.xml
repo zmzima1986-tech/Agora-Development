@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agora_ws_title">Developer</string>
+    <string name="agora_ws_open">Abrir espaço de trabalho</string>
+    <string name="agora_ws_back">Voltar ao chat</string>
+    <string name="agora_ws_no_project">Nenhum projeto selecionado.</string>
+    <string name="agora_ws_disconnected">Os dados do espaço de trabalho não estão conectados.</string>
+    <string name="agora_ws_refresh">Atualizar</string>
+    <string name="agora_ws_terminal">Terminal</string>
+    <string name="agora_ws_github">GitHub</string>
+    <string name="agora_ws_files">Arquivos</string>
+    <string name="agora_ws_tasks">Tarefas</string>
+    <string name="agora_ws_build">Compilação</string>
+    <string name="agora_ws_loading">Carregando…</string>
+    <string name="agora_ws_error">Erro: %1$s</string>
+    <string name="agora_ws_stop">Parar execução</string>
+    <string name="agora_ws_command">Digitar comando</string>
+    <string name="agora_ws_run">Executar comando</string>
+    <string name="agora_ws_read_only">Somente leitura. A execução de comandos não está conectada.</string>
+    <string name="agora_ws_follow">Acompanhar saída</string>
+    <string name="agora_ws_log_limited">Apenas a saída recente é exibida. O registro completo permanece na origem.</string>
+    <string name="agora_ws_no_output">Ainda não há saída.</string>
+    <string name="agora_ws_unknown">Desconhecido</string>
+    <string name="agora_ws_repo">Repositório</string>
+    <string name="agora_ws_branch">Branch</string>
+    <string name="agora_ws_head">Commit HEAD</string>
+    <string name="agora_ws_changes">Diretório de trabalho</string>
+    <string name="agora_ws_dirty">Alterações detectadas</string>
+    <string name="agora_ws_clean">Sem alterações</string>
+    <string name="agora_ws_commits">Commits</string>
+    <string name="agora_ws_no_records">Nenhum registro.</string>
+    <string name="agora_ws_queued">Na fila</string>
+    <string name="agora_ws_running">Em execução</string>
+    <string name="agora_ws_succeeded">Sucesso</string>
+    <string name="agora_ws_failed">Falhou</string>
+    <string name="agora_ws_cancelled">Cancelado</string>
+    <string name="agora_ws_build_status">Status da compilação</string>
+    <string name="agora_ws_run_id">ID da execução</string>
+    <string name="agora_ws_artifacts">Artefatos</string>
+    <string name="agora_ws_expand">Expand Terminal</string>
+    <string name="agora_ws_collapse">Collapse Terminal</string>
+</resources>

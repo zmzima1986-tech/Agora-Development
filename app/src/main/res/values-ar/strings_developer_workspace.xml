@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agora_ws_title">Developer</string>
+    <string name="agora_ws_open">فتح مساحة العمل</string>
+    <string name="agora_ws_back">العودة إلى المحادثة</string>
+    <string name="agora_ws_no_project">لم يتم اختيار مشروع.</string>
+    <string name="agora_ws_disconnected">بيانات مساحة العمل غير متصلة.</string>
+    <string name="agora_ws_refresh">تحديث</string>
+    <string name="agora_ws_terminal">الطرفية</string>
+    <string name="agora_ws_github">GitHub</string>
+    <string name="agora_ws_files">الملفات</string>
+    <string name="agora_ws_tasks">المهام</string>
+    <string name="agora_ws_build">البناء</string>
+    <string name="agora_ws_loading">جارٍ التحميل…</string>
+    <string name="agora_ws_error">خطأ: %1$s</string>
+    <string name="agora_ws_stop">إيقاف التنفيذ</string>
+    <string name="agora_ws_command">أدخل الأمر</string>
+    <string name="agora_ws_run">تنفيذ الأمر</string>
+    <string name="agora_ws_read_only">للقراءة فقط. تنفيذ الأوامر غير متصل.</string>
+    <string name="agora_ws_follow">متابعة المخرجات</string>
+    <string name="agora_ws_log_limited">تظهر أحدث المخرجات فقط. يبقى السجل الكامل عند مصدره.</string>
+    <string name="agora_ws_no_output">لا توجد مخرجات بعد.</string>
+    <string name="agora_ws_unknown">غير معروف</string>
+    <string name="agora_ws_repo">المستودع</string>
+    <string name="agora_ws_branch">الفرع</string>
+    <string name="agora_ws_head">التزام HEAD</string>
+    <string name="agora_ws_changes">شجرة العمل</string>
+    <string name="agora_ws_dirty">توجد تغييرات</string>
+    <string name="agora_ws_clean">بلا تغييرات</string>
+    <string name="agora_ws_commits">الالتزامات</string>
+    <string name="agora_ws_no_records">لا توجد سجلات.</string>
+    <string name="agora_ws_queued">في قائمة الانتظار</string>
+    <string name="agora_ws_running">قيد التنفيذ</string>
+    <string name="agora_ws_succeeded">نجح</string>
+    <string name="agora_ws_failed">فشل</string>
+    <string name="agora_ws_cancelled">أُلغي</string>
+    <string name="agora_ws_build_status">حالة البناء</string>
+    <string name="agora_ws_run_id">معرّف التشغيل</string>
+    <string name="agora_ws_artifacts">ملفات البناء</string>
+    <string name="agora_ws_expand">Expand Terminal</string>
+    <string name="agora_ws_collapse">Collapse Terminal</string>
+</resources>

@@ -68,6 +68,7 @@ fun ChatApp(
     openDrawerOnStart: Boolean = false, initialScrollToTop: Boolean = false,
     onOpenSettings: () -> Unit,
     onOpenTasks: (String?) -> Unit = {},
+    onOpenDeveloper: () -> Unit = {},
     onOpenRemote: () -> Unit = {},
     onMediaClick: (List<String>, Int) -> Unit,
     onFileContentClick: ((String, String) -> Unit)? = null,
@@ -385,6 +386,7 @@ fun ChatApp(
                 onSettingsButtonTop = { settingsButtonTopDp = it },
                 onOpenSettings = onOpenSettings,
                 onOpenTasks = { onOpenTasks(null) },
+                onOpenDeveloper = onOpenDeveloper,
                 onOpenRemote = onOpenRemote,
                 onRequestRename = dialogState::requestRename,
                 onRequestDelete = { conversationId ->
@@ -435,6 +437,7 @@ fun ChatApp(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
                     ChatTopBar(
+                        onOpenWorkspace = onOpenDeveloper,
                         viewModel = viewModel,
                         dialogState = dialogState,
                         conversationInteraction = conversationInteraction,

@@ -1,0 +1,12 @@
+<resources>
+    <string name="developer_title">التطوير</string>
+    <string name="developer_project_name">اسم المشروع</string>
+    <string name="developer_create_project">إنشاء مشروع</string>
+    <string name="developer_chat">فتح محادثة المشروع</string>
+    <string name="developer_file_path">مسار الملف النسبي</string>
+    <string name="developer_new_file">ملف جديد</string>
+    <string name="developer_command">الأمر</string>
+    <string name="developer_run">تشغيل</string>
+    <string name="developer_import_zip">استيراد ZIP</string>
+    <string name="developer_connect_github">Connect GitHub</string>
+</resources>

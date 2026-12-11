@@ -30,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
@@ -53,10 +52,8 @@ import com.newoether.agora.ui.motion.ProvideAgoraMotionPolicy
 import com.newoether.agora.ui.settings.SettingsScreen
 import com.newoether.agora.ui.tasks.TaskEditorSessionViewModel
 import com.newoether.agora.ui.tasks.TaskHistoryPreviewPhase
-import com.newoether.agora.ui.common.AgoraSnackbar
 import com.newoether.agora.ui.common.LocalSnackbarMessage
 import com.newoether.agora.ui.theme.AgoraTheme
-import com.newoether.agora.util.snackbarTimeoutMillis
 import com.newoether.agora.util.withAppLocale
 import com.newoether.agora.viewmodel.ChatViewModel
 import kotlinx.coroutines.*
@@ -353,10 +350,12 @@ fun MainNavigation(
         }
     }
     var showTasks by rememberSaveable { mutableStateOf(false) }
+    var showDeveloper by rememberSaveable { mutableStateOf(false) }
     var showRemote by rememberSaveable { mutableStateOf(false) }
     val topLevelPresentation = remember {
         TopLevelPresentationState(
             initialOwner = when {
+                showDeveloper -> TopLevelPresentation.DEVELOPER
                 showRemote -> TopLevelPresentation.REMOTE
                 showTasks -> TopLevelPresentation.TASKS
                 showSettings -> TopLevelPresentation.SETTINGS
@@ -393,6 +392,7 @@ fun MainNavigation(
             if (exists) {
                 showSettings = false
                 showRemote = false
+                showDeveloper = false
                 showTasks = false
                 taskToOpen = null
                 taskEditorSession.clear()
@@ -418,6 +418,7 @@ fun MainNavigation(
         viewModel.createNewChat()
         showSettings = false
         showRemote = false
+        showDeveloper = false
         showTasks = false
         taskToOpen = null
         taskEditorSession.clear()
@@ -440,13 +441,12 @@ fun MainNavigation(
     val snackbarHostState = remember { SnackbarHostState() }
     val snackbarVersionState = remember { mutableIntStateOf(0) }
     var snackbarVersion by snackbarVersionState
-    val accessibilityManager = LocalAccessibilityManager.current
     var chatSnackbarOffset by remember { mutableStateOf(0.dp) }
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // Full-screen media and text viewers, Settings, Tasks and Remote sit at the bottom (nav-bar
     // inset only), like the Settings pages; in chat the snackbar floats above the bottom bar. The
     // animateDpAsState below turns the change into a rise/fall animation.
-    val targetSnackbarPadding = if (showSettings || mediaPreviewTarget != null || textPreviewOpen || showTasks || showRemote) {
+    val targetSnackbarPadding = if (showSettings || mediaPreviewTarget != null || textPreviewOpen || showTasks || showRemote || showDeveloper) {
         navBarPadding
     } else {
         chatSnackbarOffset
@@ -529,6 +529,16 @@ fun MainNavigation(
                 com.newoether.agora.viewmodel.LocalSpeechOutput provides viewModel.speechOutput,
                 com.newoether.agora.viewmodel.LocalVoiceChat provides viewModel.voiceChat,
             ) {
+                com.newoether.agora.ui.workspacepanel.DeveloperWorkspacePager(
+                    allowSwipe = true,
+                    navigationBlocked = topLevelPresentation.owner != TopLevelPresentation.CHAT,
+                    workspace = { back ->
+                        com.newoether.agora.developer.ProjectPanel(viewModel, back) {
+                            topLevelPresentation.present(TopLevelPresentation.DEVELOPER)
+                            showDeveloper = true
+                        }
+                    },
+                ) { openWorkspace, covered ->
                 ChatApp(
                     viewModel = viewModel,
                     initialComposerFocusReady = initialComposerFocusReady,
@@ -563,6 +573,7 @@ fun MainNavigation(
                         topLevelPresentation.present(TopLevelPresentation.SETTINGS)
                         showSettings = true
                     },
+                    onOpenDeveloper = openWorkspace,
                     onOpenRemote = {
                         topLevelPresentation.present(TopLevelPresentation.REMOTE)
                         showRemote = true
@@ -596,9 +607,10 @@ fun MainNavigation(
                     onTogglePdfSelection = onTogglePdfSelection,
                     onInitPdfSelection = onInitPdfSelection,
                     fullScreenViewerUrls = mediaPreviewTarget?.urls,
-                    topLevelPresentation = topLevelPresentation.owner,
+                    topLevelPresentation = if (covered) TopLevelPresentation.DEVELOPER else topLevelPresentation.owner,
                     onSnackbarOffsetChanged = { chatSnackbarOffset = it }
                 )
+                }
             }
 
             CompositionLocalProvider(com.newoether.agora.ui.chat.bottombar.LocalSpeechInput provides viewModel.speechInput) {
@@ -609,6 +621,16 @@ fun MainNavigation(
                     onExitFinished = { topLevelPresentation.release(TopLevelPresentation.REMOTE) },
                     onMessage = viewModel::emitSnackbar,
                     onMediaClick = openMediaPreview,
+                )
+            }
+
+            if (showDeveloper) {
+                DisposableEffect(Unit) {
+                    onDispose { topLevelPresentation.release(TopLevelPresentation.DEVELOPER) }
+                }
+                com.newoether.agora.developer.DeveloperScreen(
+                    viewModel, onDismiss = { showDeveloper = false },
+                    onChat = { id -> viewModel.selectConversation(id); showDeveloper = false },
                 )
             }
 
@@ -744,49 +766,7 @@ fun MainNavigation(
                 }
             }
 
-            val current = snackbarHostState.currentSnackbarData
-            var showing by remember { mutableStateOf(false) }
-            var content by remember { mutableStateOf<SnackbarData?>(null) }
-
-            LaunchedEffect(current, snackbarVersion) {
-                if (current != null) {
-                    if (showing) { showing = false; delay(200) }
-                    content = current
-                    showing = true
-                } else {
-                    showing = false
-                    delay(400)
-                    content = null
-                }
-            }
-
-            LaunchedEffect(content, accessibilityManager) {
-                val data = content ?: return@LaunchedEffect
-                val timeoutMillis = snackbarTimeoutMillis(data.visuals, accessibilityManager)
-                if (timeoutMillis != Long.MAX_VALUE) {
-                    delay(timeoutMillis)
-                    if (snackbarHostState.currentSnackbarData === data) {
-                        data.dismiss()
-                    }
-                }
-            }
-
-            AnimatedVisibility(
-                visible = showing,
-                enter = if (motionPolicy.allowSpatialTransitions) {
-                    fadeIn(tween(400)) + scaleIn(tween(400), initialScale = 0.8f)
-                } else {
-                    fadeIn(tween(400))
-                },
-                exit = if (motionPolicy.allowSpatialTransitions) {
-                    fadeOut(tween(400)) + scaleOut(tween(400), targetScale = 0.8f)
-                } else {
-                    fadeOut(tween(400))
-                },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = snackbarBottomPadding + 2.dp)
-            ) {
-                content?.let { data -> AgoraSnackbar(data) }
-            }
+            MainSnackbar(snackbarHostState, snackbarVersion, snackbarBottomPadding, motionPolicy.allowSpatialTransitions)
         }
     }
 }

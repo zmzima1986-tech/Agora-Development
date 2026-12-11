@@ -1,0 +1,243 @@
+package com.newoether.agora.developer
+
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.LinkOption.NOFOLLOW_LINKS
+import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import java.security.MessageDigest
+
+internal const val DEVELOPER_PREFIX = "developer-"
+private val projectId = Regex("developer-[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
+internal fun isDeveloperProject(id: String?) = id != null && projectId.matches(id)
+
+internal data class ProjectSearch(val hits: List<String>, val directories: List<String>, val skipped: List<String>, val next: Int?)
+internal data class ProjectPage(val text: String, val revision: String, val next: Int?)
+
+/** Only this owner mutates the private tree. Shell and model never receive a writable host path. */
+internal class DeveloperWorkspace(base: File, id: String) {
+    init { require(isDeveloperProject(id)) { "Invalid project ID" } }
+    private val root = File(File(base, "developer-projects"), id).toPath()
+
+    companion object {
+        const val MAX_BYTES = 256 * 1024
+        const val PAGE_CHARS = 4096
+        private val locks = Array(32) { Any() }
+    }
+
+    private val lock = locks[Math.floorMod(id.hashCode(), locks.size)]
+
+    private fun resolve(name: String, allowRoot: Boolean = false): java.nio.file.Path {
+        check(!Files.isSymbolicLink(root.parent) && !Files.isSymbolicLink(root)) { "Linked project directory" }
+        Files.createDirectories(root)
+        if (allowRoot && name.isEmpty()) return root
+        val parts = validateParts(name)
+        var target = root
+        for (part in parts) {
+            target = target.resolve(part)
+            require(!Files.isSymbolicLink(target)) { "Symbolic links are unavailable" }
+        }
+        return target
+    }
+
+    internal fun linuxDirectory(): File = synchronized(lock) { resolve("", allowRoot = true).toFile() }
+
+    private fun validateParts(name: String): List<String> {
+        require(name.length <= 512 && name.none { it.isISOControl() || it == '\\' }) { "Invalid path" }
+        val parts = name.split('/')
+        require(parts.size <= 32 && parts.all {
+            it.isNotBlank() && it !in setOf(".", "..") && !it.equals(".git", true) &&
+                !it.startsWith(".agora-") && it.toByteArray().size <= 200
+        }) { "Use a relative project path" }
+        return parts
+    }
+
+    /** Publish only after every entry has been checked and copied. Outside observers see one rename. */
+    fun importZip(input: java.io.InputStream) {
+        synchronized(lock) { resolve("", allowRoot = true) }
+        val stage = Files.createTempDirectory(root.parent, ".agora-import-")
+        try {
+            val archive = stage.resolve(".agora-input.zip")
+            Files.newOutputStream(archive).use { copyBounded(input, it, 40L * 1024 * 1024) }
+            val seen = mutableSetOf<String>()
+            var total = 0L
+            var files = 0
+            java.util.zip.ZipFile(archive.toFile()).use { zip ->
+                require(zip.size() in 1..4096) { "Expected 1 to 4096 ZIP entries" }
+                for (entry in zip.entries()) {
+                    if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                    val name = entry.name.removeSuffix("/")
+                    val parts = validateParts(name)
+                    require(seen.add(name)) { "Duplicate ZIP path" }
+                    val target = parts.fold(stage) { dir, part -> dir.resolve(part) }
+                    if (entry.isDirectory) {
+                        require(entry.size == 0L) { "Directory entry contains data" }
+                        Files.createDirectories(target)
+                    } else {
+                        val limit = minOf(4L * 1024 * 1024, 32L * 1024 * 1024 - total)
+                        require(entry.size in 0..limit) { "ZIP size limit exceeded" }
+                        Files.createDirectories(target.parent)
+                        val checksum = java.util.zip.CRC32()
+                        val size = zip.getInputStream(entry).use { stream ->
+                            Files.newOutputStream(target, java.nio.file.StandardOpenOption.CREATE_NEW).use { out ->
+                                copyBounded(java.util.zip.CheckedInputStream(stream, checksum), out, limit)
+                            }
+                        }
+                        require(size == entry.size && checksum.value == entry.crc) { "Invalid ZIP checksum" }
+                        total += size
+                        files++
+                    }
+                }
+            }
+            Files.delete(archive)
+            require(files > 0) { "No files in ZIP" }
+            synchronized(lock) {
+                check(Files.newDirectoryStream(root).use { !it.iterator().hasNext() }) { "Import requires an empty project" }
+                Files.move(stage, root, ATOMIC_MOVE, REPLACE_EXISTING)
+            }
+        } finally {
+            stage.toFile().deleteRecursively()
+        }
+    }
+
+    private fun copyBounded(input: java.io.InputStream, output: java.io.OutputStream, limit: Long): Long {
+        val buffer = ByteArray(16384)
+        var size = 0L
+        while (true) {
+            if (Thread.currentThread().isInterrupted) throw InterruptedException()
+            val n = input.read(buffer)
+            if (n < 0) return size
+            size += n
+            require(size <= limit) { "ZIP size limit exceeded" }
+            output.write(buffer, 0, n)
+        }
+    }
+
+    private fun fileBytes(path: java.nio.file.Path): ByteArray {
+        require(Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.size(path) <= MAX_BYTES) {
+            "Expected a regular file up to 256 KiB"
+        }
+        return Files.readAllBytes(path)
+    }
+
+    private fun hash(bytes: ByteArray) = MessageDigest.getInstance("SHA-256")
+        .digest(bytes).joinToString("") { "%02x".format(it) }
+
+    fun list(directory: String, offset: Int = 0): List<String> = synchronized(lock) {
+        require(offset >= 0)
+        val path = resolve(directory, allowRoot = true)
+        Files.newDirectoryStream(path).use { entries ->
+            entries.asSequence().filter {
+                !Files.isSymbolicLink(it) && !it.fileName.toString().startsWith(".agora-") &&
+                    !it.fileName.toString().equals(".git", true)
+            }.map { it.fileName.toString() + if (Files.isDirectory(it, NOFOLLOW_LINKS)) "/" else "" }
+                .sorted().drop(offset).take(100).toList()
+        }
+    }
+
+    fun read(name: String, offset: Int = 0, limit: Int = PAGE_CHARS): ProjectPage = synchronized(lock) {
+        val bytes = fileBytes(resolve(name))
+        val text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+        require('\u0000' !in text) { "Binary file" }
+        require(offset in 0..text.length && limit in 2..MAX_BYTES) { "Invalid text range" }
+        require(offset == text.length || !text[offset].isLowSurrogate()) { "Invalid Unicode offset" }
+        var end = (offset + limit).coerceAtMost(text.length)
+        if (end < text.length && text[end].isLowSurrogate()) end--
+        ProjectPage(text.substring(offset, end), hash(bytes), end.takeIf { it < text.length })
+    }
+
+    /** One directory page per call; report the files skipped by the text search. */
+    fun search(directory: String, query: String, offset: Int): ProjectSearch = synchronized(lock) {
+        require(query.isNotBlank() && query.length <= 256) { "Search for 1 to 256 characters" }
+        val entries = list(directory, offset)
+        val hits = mutableListOf<String>()
+        val skipped = mutableListOf<String>()
+        val children = mutableListOf<String>()
+        for (entry in entries.take(8)) {
+            val name = if (directory.isEmpty()) entry else "$directory/$entry"
+            if (entry.endsWith("/")) {
+                children += name.dropLast(1)
+                continue
+            }
+            val path = resolve(name)
+            if (!Files.isRegularFile(path, NOFOLLOW_LINKS) || Files.size(path) > MAX_BYTES) {
+                skipped += name
+                continue
+            }
+            val text = try {
+                StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(fileBytes(path))).toString()
+            } catch (_: java.nio.charset.CharacterCodingException) {
+                skipped += name
+                continue
+            }
+            if ('\u0000' in text) { skipped += name; continue }
+            val at = text.indexOf(query)
+            if (at >= 0) hits += "$name @ $at"
+        }
+        ProjectSearch(hits, children, skipped, if (entries.size > 8) offset + 8 else null)
+    }
+
+    fun write(name: String, text: String, expected: String): String = synchronized(lock) {
+        val bytes = text.toByteArray()
+        require(bytes.size <= MAX_BYTES && '\u0000' !in text && bytes.toString(Charsets.UTF_8) == text) {
+            "Expected UTF-8 text up to 256 KiB"
+        }
+        val path = resolve(name)
+        val actual = if (Files.exists(path, NOFOLLOW_LINKS)) hash(fileBytes(path)) else "new"
+        check(actual == expected) { "File changed. Read the current version before saving." }
+        Files.createDirectories(path.parent)
+        val temporary = Files.createTempFile(path.parent, ".agora-", ".tmp")
+        try {
+            java.io.FileOutputStream(temporary.toFile()).use { it.write(bytes); it.fd.sync() }
+            Files.move(temporary, path, ATOMIC_MOVE, REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(temporary)
+        }
+        hash(bytes)
+    }
+
+    /** The input file is opened under the same path rules as the editor. No shell expansion. */
+    fun command(command: String, bin: File = File("/system/bin")): String = synchronized(lock) {
+        val words = command.trim().split(Regex("\\s+"), limit = 2)
+        val arg = words.getOrNull(1).orEmpty()
+        val path = resolve(arg, allowRoot = true)
+        val args = when (words.first()) {
+            "pwd" -> { require(arg.isEmpty()); listOf("pwd") }
+            "ls" -> {
+                require(Files.isDirectory(path, NOFOLLOW_LINKS))
+                listOf("ls", "-1", path.toString())
+            }
+            "wc", "sha256sum" -> {
+                require(Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.size(path) <= MAX_BYTES)
+                listOf(words.first())
+            }
+            else -> error("Supported commands: pwd, ls [dir], wc file, sha256sum file")
+        }
+        val builder = ProcessBuilder(listOf(File(bin, args.first()).path) + args.drop(1))
+            .directory(root.toFile()).redirectErrorStream(true)
+        if (words.first() in listOf("wc", "sha256sum")) builder.redirectInput(path.toFile())
+        val process = builder.start()
+        try {
+            process.outputStream.close()
+            val output = ByteArray(8193)
+            var count = 0
+            process.inputStream.use { stream ->
+                while (count < output.size) {
+                    if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                    val n = stream.read(output, count, output.size - count)
+                    if (n < 0) break
+                    count += n
+                }
+            }
+            check(count < output.size) { "Output exceeds 8 KiB. Use paged project listing." }
+            val result = String(output, 0, count, Charsets.UTF_8)
+            val exit = process.waitFor()
+            check(exit == 0) { "Exit $exit: $result" }
+            result.trimEnd()
+        } finally {
+            process.destroyForcibly()
+        }
+    }
+}

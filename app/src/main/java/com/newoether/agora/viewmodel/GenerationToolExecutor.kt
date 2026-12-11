@@ -2,6 +2,9 @@ package com.newoether.agora.viewmodel
 
 import com.newoether.agora.api.util.MALFORMED_TOOL_CALL_NAME
 import com.newoether.agora.api.util.malformedToolCallResultText
+import com.newoether.agora.developer.DeveloperTools
+import com.newoether.agora.developer.isDeveloperProject
+import com.newoether.agora.tool.TodoToolProvider
 import android.app.Application
 import com.newoether.agora.api.ToolDefinition
 import com.newoether.agora.data.MemoryManager
@@ -134,6 +137,7 @@ internal class GenerationToolExecutor private constructor(
         enabledProviders(context).flatMap { provider ->
             when (provider) {
                 is ShellToolProvider -> provider.minimalDefinitions(context)
+                is DeveloperTools -> provider.definitions(context)
                 is WebSearchToolProvider -> provider.definitions(context)
                 else -> emptyList()
             }
@@ -143,10 +147,15 @@ internal class GenerationToolExecutor private constructor(
      * Providers this session still exposes. A provider that maps to no group is never hidden, so a
      * provider added by an extension keeps behaving exactly as it did before grouping existed.
      */
+    private fun projectProviders(context: GenerationContext): List<ToolProvider> =
+        if (isDeveloperProject(context.conversationId)) providers.filter { it is DeveloperTools || it is TodoToolProvider }
+        else providers
+
     private fun enabledProviders(context: GenerationContext): List<ToolProvider> {
         val disabled = SessionToolGroup.fromIds(context.disabledToolGroups)
-        if (disabled.isEmpty()) return providers
-        return providers.filter { provider ->
+        val available = projectProviders(context)
+        if (disabled.isEmpty()) return available
+        return available.filter { provider ->
             SessionToolGroup.of(provider)?.let { it !in disabled } ?: true
         }
     }
@@ -163,7 +172,7 @@ internal class GenerationToolExecutor private constructor(
         context: GenerationContext,
         lowContextMode: Boolean = false,
     ): Map<SessionToolGroup, List<ToolDefinition>> =
-        providers.mapNotNull { provider ->
+        projectProviders(context).mapNotNull { provider ->
             val group = SessionToolGroup.of(provider) ?: return@mapNotNull null
             val definitions = if (!lowContextMode) {
                 provider.definitions(context)
@@ -178,34 +187,34 @@ internal class GenerationToolExecutor private constructor(
         }.toMap()
 
     fun imageDefinitions(context: GenerationContext): List<ToolDefinition> =
-        imageGenProvider
+        imageGenProvider?.takeUnless { isDeveloperProject(context.conversationId) }
             ?.takeIf { isGroupEnabled(SessionToolGroup.IMAGE, context) }
             ?.definitions(context)
             .orEmpty()
 
     fun memoryDefinitions(context: GenerationContext): List<ToolDefinition> =
-        providers.filterIsInstance<MemoryToolProvider>()
+        projectProviders(context).filterIsInstance<MemoryToolProvider>()
             .filter { isGroupEnabled(SessionToolGroup.MEMORY, context) }
             .flatMap { it.definitions(context) }
 
     fun webSearchDefinitions(context: GenerationContext): List<ToolDefinition> =
-        providers.filterIsInstance<WebSearchToolProvider>()
+        projectProviders(context).filterIsInstance<WebSearchToolProvider>()
             .filter { isGroupEnabled(SessionToolGroup.WEB, context) }
             .flatMap { it.definitions(context) }
 
     fun ragDefinitions(context: GenerationContext): List<ToolDefinition> =
-        providers.filterIsInstance<RagToolProvider>()
+        projectProviders(context).filterIsInstance<RagToolProvider>()
             .filter { isGroupEnabled(SessionToolGroup.PAST_CONVERSATIONS, context) }
             .flatMap { it.definitions(context) }
 
     fun shellDefinitions(context: GenerationContext): List<ToolDefinition> =
-        providers.filterIsInstance<ShellToolProvider>()
+        projectProviders(context).filterIsInstance<ShellToolProvider>()
             .filter { isGroupEnabled(SessionToolGroup.TERMINAL, context) }
             .flatMap { it.definitions(context) }
             .filter { it.function.name !in FILE_TOOL_NAMES }
 
     fun fileDefinitions(context: GenerationContext): List<ToolDefinition> =
-        providers.filterIsInstance<ShellToolProvider>()
+        projectProviders(context).filterIsInstance<ShellToolProvider>()
             .filter { isGroupEnabled(SessionToolGroup.TERMINAL, context) }
             .flatMap { it.definitions(context) }
             .filter { it.function.name in FILE_TOOL_NAMES }
@@ -278,7 +287,7 @@ internal class GenerationToolExecutor private constructor(
             defaultTimeoutMs = call.context.toolTimeoutMs,
         )
         val result = try {
-            val provider = providers.firstOrNull { it.handles(toolName) }
+            val provider = projectProviders(call.context).firstOrNull { it.handles(toolName) }
                 ?: return call.result(
                     ToolExecutionResult(text = "Unknown tool: ${call.name}", isError = true),
                 )

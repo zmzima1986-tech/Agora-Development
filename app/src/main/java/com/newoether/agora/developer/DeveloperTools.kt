@@ -1,0 +1,128 @@
+package com.newoether.agora.developer
+
+import com.newoether.agora.api.ToolDefinition
+import com.newoether.agora.api.ToolFunction
+import com.newoether.agora.api.ToolParameters
+import com.newoether.agora.api.ToolProperty
+import com.newoether.agora.tool.ToolProvider
+import com.newoether.agora.viewmodel.GenerationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import java.io.File
+
+internal class DeveloperTools(
+    private val base: File,
+    private val sandbox: com.newoether.agora.sandbox.SandboxManager? = null,
+    private val approveCommand: suspend (String, String) -> Boolean = { _, _ -> false },
+    private val approve: suspend (id: String, path: String, text: String) -> Boolean,
+) : ToolProvider {
+    private val path = ToolProperty("string", "Relative path inside this project")
+    private val offset = ToolProperty("integer", "Start at returned offset, default 0")
+    private fun tool(name: String, help: String, props: Map<String, ToolProperty>, vararg required: String) =
+        ToolDefinition(function = ToolFunction(name = name, description = help,
+            parameters = ToolParameters(properties = props, required = required.toList())))
+
+    private val tools = listOf(
+        tool("project_list", "List one directory, 100 entries per page.", mapOf("path" to path, "offset" to offset)),
+        tool("project_read", "Read a UTF-8 slice and its full-file revision.", mapOf("path" to path, "offset" to offset), "path"),
+        tool("project_write", "Write entire UTF-8 file after user approval. Existing files require their revision.",
+            mapOf("path" to path, "text" to ToolProperty("string", "Full new contents"),
+                "expected" to ToolProperty("string", "Revision from project_read or new")), "path", "text", "expected"),
+        tool("project_search", "Find first text match per file in one directory page. Follow directories and next.",
+            mapOf("path" to path, "query" to ToolProperty("string", "Literal search text"), "offset" to offset), "query"),
+        tool("project_github", "Read the bound repository or its last five build.yml runs. Start a build on a development branch after explicit approval.",
+            mapOf("action" to ToolProperty("string", "repository, builds, or build"),
+                "branch" to ToolProperty("string", "Required for build")), "action"),
+        tool("project_command", "Run pwd, ls [dir], wc file, sha256sum file. Linux: git init/status/diff/diff --cached/log/branch/add -A/commit -m message, git/bash/python3 --version.",
+            mapOf("command" to ToolProperty("string", "One supported command")), "command"),
+    )
+
+    override fun handles(name: String) = tools.any { it.function.name == name }
+    override fun definitions(ctx: GenerationContext) = if (isDeveloperProject(ctx.conversationId)) tools else emptyList()
+
+    override suspend fun execute(name: String, arguments: String, ctx: GenerationContext): String =
+        perform(name, arguments, ctx, null)
+
+    override fun executeEvents(name: String, arguments: String, ctx: GenerationContext) =
+        kotlinx.coroutines.flow.channelFlow<com.newoether.agora.tool.ToolExecutionEvent> {
+            val result = perform(name, arguments, ctx) { chunk ->
+                trySend(com.newoether.agora.tool.ToolExecutionEvent.OutputDelta(chunk))
+            }
+            send(com.newoether.agora.tool.ToolExecutionEvent.Completed(result))
+        }
+
+    private suspend fun perform(name: String, arguments: String, ctx: GenerationContext,
+        output: ((String) -> Unit)?): String {
+        val id = requireNotNull(ctx.conversationId)
+        require(isDeveloperProject(id) && ctx.toolEffectIdentity?.conversationId == id) { "Invalid project run" }
+        val workspace = DeveloperWorkspace(base, id)
+        val args = Json.parseToJsonElement(arguments).jsonObject
+        val path = args["path"]?.jsonPrimitive?.content.orEmpty()
+        val offset = args["offset"]?.let { requireNotNull(it.jsonPrimitive.intOrNull) } ?: 0
+        if (name == "project_write") {
+            val text = args.getValue("text").jsonPrimitive.content
+            val expected = args.getValue("expected").jsonPrimitive.content
+            require(text.toByteArray().size <= DeveloperWorkspace.MAX_BYTES)
+            check(approve(id, path, text)) { "User approval was not granted" }
+            currentCoroutineContext().ensureActive()
+            return runInterruptible(Dispatchers.IO) {
+                buildJsonObject { put("revision", workspace.write(path, text, expected)) }.toString()
+            }
+        }
+        if (name == "project_github") {
+            val client = ProjectGitHub(base, id)
+            val action = args.getValue("action").jsonPrimitive.content
+            val branch = args["branch"]?.jsonPrimitive?.content.orEmpty()
+            if (action != "build") return client.perform(action)
+            val bound = org.json.JSONObject(client.perform("repository"))
+            check(approveCommand(id, "GitHub Actions: ${bound.getString("repository")} / build.yml / $branch"))
+            return client.perform(action, branch, bound.getLong("id"))
+        }
+        if (name == "project_command") {
+            val command = args.getValue("command").jsonPrimitive.content
+            if (projectGitMutation(command)) check(approveCommand(id, command)) { "User approval was not granted" }
+            val result = runProjectCommand(base, id, command, sandbox, output)
+            return buildJsonObject {
+                put("output", result.stdout)
+                put("exit_code", result.exitCode)
+                if (result.stderr.isNotEmpty()) put("stderr", result.stderr)
+                if (result.exitCode != 0) put("failed", true)
+            }.toString()
+        }
+        return runInterruptible(Dispatchers.IO) {
+            buildJsonObject {
+                when (name) {
+                    "project_list" -> {
+                        val entries = workspace.list(path, offset)
+                        put("entries", JsonArray(entries.map(::JsonPrimitive)))
+                        if (entries.size == 100) put("next", offset + entries.size)
+                    }
+                    "project_read" -> {
+                        val page = workspace.read(path, offset)
+                        put("text", page.text)
+                        put("revision", page.revision)
+                        page.next?.let { put("next", it) }
+                    }
+                    "project_search" -> {
+                        val page = workspace.search(path, args.getValue("query").jsonPrimitive.content, offset)
+                        put("matches", JsonArray(page.hits.map(::JsonPrimitive)))
+                        put("directories", JsonArray(page.directories.map(::JsonPrimitive)))
+                        put("skipped", JsonArray(page.skipped.map(::JsonPrimitive)))
+                        page.next?.let { put("next", it) }
+                    }
+                    else -> error("Unknown project tool")
+                }
+            }.toString()
+        }
+    }
+}

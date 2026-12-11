@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agora_ws_title">Developer</string>
+    <string name="agora_ws_open">Открыть рабочую панель</string>
+    <string name="agora_ws_back">Вернуться в чат</string>
+    <string name="agora_ws_no_project">Проект не выбран.</string>
+    <string name="agora_ws_disconnected">Данные рабочей панели не подключены.</string>
+    <string name="agora_ws_refresh">Обновить</string>
+    <string name="agora_ws_terminal">Терминал</string>
+    <string name="agora_ws_github">GitHub</string>
+    <string name="agora_ws_files">Файлы</string>
+    <string name="agora_ws_tasks">Задачи</string>
+    <string name="agora_ws_build">Сборка</string>
+    <string name="agora_ws_loading">Загрузка…</string>
+    <string name="agora_ws_error">Ошибка: %1$s</string>
+    <string name="agora_ws_stop">Остановить выполнение</string>
+    <string name="agora_ws_command">Введите команду</string>
+    <string name="agora_ws_run">Выполнить команду</string>
+    <string name="agora_ws_read_only">Только просмотр. Выполнение команд не подключено.</string>
+    <string name="agora_ws_follow">Следить за выводом</string>
+    <string name="agora_ws_log_limited">Показан только конец вывода. Полный журнал остаётся у исходного владельца.</string>
+    <string name="agora_ws_no_output">Вывода пока нет.</string>
+    <string name="agora_ws_unknown">Неизвестно</string>
+    <string name="agora_ws_repo">Репозиторий</string>
+    <string name="agora_ws_branch">Ветка</string>
+    <string name="agora_ws_head">Коммит HEAD</string>
+    <string name="agora_ws_changes">Рабочая копия</string>
+    <string name="agora_ws_dirty">Есть изменения</string>
+    <string name="agora_ws_clean">Без изменений</string>
+    <string name="agora_ws_commits">Коммиты</string>
+    <string name="agora_ws_no_records">Нет записей.</string>
+    <string name="agora_ws_queued">В очереди</string>
+    <string name="agora_ws_running">Выполняется</string>
+    <string name="agora_ws_succeeded">Успешно</string>
+    <string name="agora_ws_failed">Ошибка</string>
+    <string name="agora_ws_cancelled">Отменено</string>
+    <string name="agora_ws_build_status">Статус сборки</string>
+    <string name="agora_ws_run_id">ID запуска</string>
+    <string name="agora_ws_artifacts">Артефакты</string>
+    <string name="agora_ws_expand">Развернуть терминал</string>
+    <string name="agora_ws_collapse">Свернуть терминал</string>
+</resources>

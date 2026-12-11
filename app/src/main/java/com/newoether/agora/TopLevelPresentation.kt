@@ -10,6 +10,7 @@ enum class TopLevelPresentation {
     SETTINGS,
     TASKS,
     REMOTE,
+    DEVELOPER,
     MEDIA_PREVIEW,
     TEXT_PREVIEW,
 }

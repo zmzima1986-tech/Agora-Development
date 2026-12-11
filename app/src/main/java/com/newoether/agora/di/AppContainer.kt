@@ -470,6 +470,9 @@ class AppContainer(
                         subagent,
                         mcp,
                         com.newoether.agora.tool.AskUserToolProvider(askUser),
+                        com.newoether.agora.developer.DeveloperTools(appContext.noBackupFilesDir,
+                            sandboxManagerFactory?.create(), shellConfirmationController::confirmProjectCommand,
+                            shellConfirmationController::confirmProjectWrite),
                     )
                 }
             },

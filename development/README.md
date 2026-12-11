@@ -207,3 +207,7 @@ Before completion:
 4. run the project-defined full build gate after the final code change;
 5. separate build/deploy evidence from unverified device UI behavior;
 6. update module documentation whenever the accepted behavior or ownership changed.
+
+The Developer workspace contract and implementation plan are maintained in [developer-ru.md](developer-ru.md).
+
+Проекция Developer описана в [контракте панели](developer-workspace-panel.md).

@@ -43,3 +43,10 @@ app/libs/*.aar
 /.claude/
 signing.properties
 AGENTS.md
+
+# Developer signing materials must never enter source control.
+/Agora-Developer-Release.p12
+/Agora-Developer-Recovery-Password.txt
+/AGORA_DEV_STORE_B64.txt
+/release.jks
+/agora-developer.p12

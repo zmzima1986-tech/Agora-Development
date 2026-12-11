@@ -421,6 +421,7 @@ private fun ShellBody(
             }
         }
     }
+    if (pending.singleUse) return
     Spacer(Modifier.height(10.dp))
     Row(
         modifier = Modifier

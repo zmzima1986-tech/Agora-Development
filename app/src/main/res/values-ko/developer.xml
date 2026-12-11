@@ -1,0 +1,12 @@
+<resources>
+    <string name="developer_title">개발</string>
+    <string name="developer_project_name">프로젝트 이름</string>
+    <string name="developer_create_project">프로젝트 만들기</string>
+    <string name="developer_chat">프로젝트 채팅 열기</string>
+    <string name="developer_file_path">상대 파일 경로</string>
+    <string name="developer_new_file">새 파일</string>
+    <string name="developer_command">명령어</string>
+    <string name="developer_run">실행</string>
+    <string name="developer_import_zip">ZIP 가져오기</string>
+    <string name="developer_connect_github">Connect GitHub</string>
+</resources>

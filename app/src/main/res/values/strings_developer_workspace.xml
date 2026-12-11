@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agora_ws_title">Developer</string>
+    <string name="agora_ws_open">Open Workspace</string>
+    <string name="agora_ws_back">Return to Chat</string>
+    <string name="agora_ws_no_project">No project selected.</string>
+    <string name="agora_ws_disconnected">Workspace data is not connected.</string>
+    <string name="agora_ws_refresh">Refresh</string>
+    <string name="agora_ws_terminal">Terminal</string>
+    <string name="agora_ws_github">GitHub</string>
+    <string name="agora_ws_files">Files</string>
+    <string name="agora_ws_tasks">Tasks</string>
+    <string name="agora_ws_build">Build</string>
+    <string name="agora_ws_loading">Loading…</string>
+    <string name="agora_ws_error">Error: %1$s</string>
+    <string name="agora_ws_stop">Stop Execution</string>
+    <string name="agora_ws_command">Enter Command</string>
+    <string name="agora_ws_run">Run Command</string>
+    <string name="agora_ws_read_only">Read-only view. Command execution is not connected.</string>
+    <string name="agora_ws_follow">Follow Output</string>
+    <string name="agora_ws_log_limited">Showing the latest output only. The full log remains with its original owner.</string>
+    <string name="agora_ws_no_output">No output yet.</string>
+    <string name="agora_ws_unknown">Unknown</string>
+    <string name="agora_ws_repo">Repository</string>
+    <string name="agora_ws_branch">Branch</string>
+    <string name="agora_ws_head">HEAD Commit</string>
+    <string name="agora_ws_changes">Working Tree</string>
+    <string name="agora_ws_dirty">Changes detected</string>
+    <string name="agora_ws_clean">Clean</string>
+    <string name="agora_ws_commits">Commits</string>
+    <string name="agora_ws_no_records">No records.</string>
+    <string name="agora_ws_queued">Queued</string>
+    <string name="agora_ws_running">Running</string>
+    <string name="agora_ws_succeeded">Succeeded</string>
+    <string name="agora_ws_failed">Failed</string>
+    <string name="agora_ws_cancelled">Cancelled</string>
+    <string name="agora_ws_build_status">Build Status</string>
+    <string name="agora_ws_run_id">Run ID</string>
+    <string name="agora_ws_artifacts">Artifacts</string>
+    <string name="agora_ws_expand">Expand Terminal</string>
+    <string name="agora_ws_collapse">Collapse Terminal</string>
+</resources>

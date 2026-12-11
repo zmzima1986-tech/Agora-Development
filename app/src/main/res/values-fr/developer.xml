@@ -1,0 +1,12 @@
+<resources>
+    <string name="developer_title">Développement</string>
+    <string name="developer_project_name">Nom du projet</string>
+    <string name="developer_create_project">Créer un projet</string>
+    <string name="developer_chat">Ouvrir la discussion du projet</string>
+    <string name="developer_file_path">Chemin relatif du fichier</string>
+    <string name="developer_new_file">Nouveau fichier</string>
+    <string name="developer_command">Commande</string>
+    <string name="developer_run">Exécuter</string>
+    <string name="developer_import_zip">Importer un ZIP</string>
+    <string name="developer_connect_github">Connect GitHub</string>
+</resources>

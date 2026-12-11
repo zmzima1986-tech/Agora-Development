@@ -61,6 +61,7 @@ class ShellConfirmationController internal constructor(
         val description: String = "",
         /** A phone_claim request: [server] names Phone Use and [summary] is plain text. */
         val phone: Boolean = false,
+        val singleUse: Boolean = false,
     )
     val notificationSessionId: String = java.util.UUID.randomUUID().toString()
 
@@ -102,15 +103,22 @@ class ShellConfirmationController internal constructor(
     suspend fun confirmPhone(label: String, summary: String, conversationId: String?): ConfirmationOutcome =
         prompt(PendingShellCommand(0, label, summary, CompletableDeferred(), conversationId, phone = true))
 
+    internal suspend fun confirmProjectCommand(id: String, command: String): Boolean =
+        prompt(PendingShellCommand(0, "Developer", command, CompletableDeferred(), id, singleUse = true)) == ConfirmationOutcome.ALLOWED
+
+    internal suspend fun confirmProjectWrite(id: String, path: String, text: String): Boolean =
+        prompt(PendingShellCommand(0, "Developer", path, CompletableDeferred(), id,
+            detail = ShellActionDetail.Write(path, text), singleUse = true)) == ConfirmationOutcome.ALLOWED
+
     private fun PendingShellCommand.trustKey() = if (phone) PHONE_TRUST_KEY else server
 
     private suspend fun prompt(request: PendingShellCommand): ConfirmationOutcome {
         val key = request.trustKey()
-        if (sessionAllowedServers.contains(key)) return ConfirmationOutcome.ALLOWED
+        if (!request.singleUse && sessionAllowedServers.contains(key)) return ConfirmationOutcome.ALLOWED
         return promptMutex.withLock {
             // Re-check after the wait: the user may have trusted this target while an
             // earlier conversation's prompt was up.
-            if (sessionAllowedServers.contains(key)) return@withLock ConfirmationOutcome.ALLOWED
+            if (!request.singleUse && sessionAllowedServers.contains(key)) return@withLock ConfirmationOutcome.ALLOWED
             val deferred = request.deferred
             val promptId = nextPromptId.getAndIncrement()
             _pendingShellCommand.value = request.copy(id = promptId)
@@ -145,7 +153,7 @@ class ShellConfirmationController internal constructor(
         val pending = _pendingShellCommand.value ?: return
         if (pending.id != promptId) return
         if (!_pendingShellCommand.compareAndSet(pending, null)) return
-        if (allow && alwaysAllowServer) sessionAllowedServers.add(pending.trustKey())
+        if (allow && alwaysAllowServer && !pending.singleUse) sessionAllowedServers.add(pending.trustKey())
         pending.deferred.complete(allow)
     }
 

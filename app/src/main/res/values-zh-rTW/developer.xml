@@ -1,0 +1,12 @@
+<resources>
+    <string name="developer_title">開發</string>
+    <string name="developer_project_name">專案名稱</string>
+    <string name="developer_create_project">建立專案</string>
+    <string name="developer_chat">開啟專案對話</string>
+    <string name="developer_file_path">檔案相對路徑</string>
+    <string name="developer_new_file">新增檔案</string>
+    <string name="developer_command">指令</string>
+    <string name="developer_run">執行</string>
+    <string name="developer_import_zip">匯入 ZIP</string>
+    <string name="developer_connect_github">Connect GitHub</string>
+</resources>

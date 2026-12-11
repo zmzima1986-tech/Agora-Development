@@ -168,6 +168,7 @@ internal fun ChatDrawerContent(
     onSettingsButtonTop: (Float) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenTasks: () -> Unit,
+    onOpenDeveloper: () -> Unit = {},
     onOpenRemote: () -> Unit,
     onRequestRename: (String, String) -> Unit,
     onRequestDelete: (String) -> Unit,
@@ -341,6 +342,11 @@ internal fun ChatDrawerContent(
                                         onTasks = {
                                             focusManager.clearFocus()
                                             onOpenTasks()
+                                            scope.launch { onRequestClose() }
+                                        },
+                                        onDeveloper = {
+                                            focusManager.clearFocus()
+                                            onOpenDeveloper()
                                             scope.launch { onRequestClose() }
                                         },
                                         onRemote = {
