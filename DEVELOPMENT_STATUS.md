@@ -239,3 +239,14 @@ Lenovo Legion Y70 dev.6: GitHub App registration and private Agora-Test binding 
 ## dev.7 pre-integration static review
 
 Found a malformed duplicated clone method tail in ProjectGitTransfer.kt on dev/next-tools. Reconstructed the single clone method tail, retained workspace.whileGitWrites, expected HEAD comparison, full pre-publication fsck, and status check; post-publication verification remains in ProotSandboxManager. Source repair commit a434ea6ca02cb945de7ebb471dc93621e784b6ea. No compilation, tests or APK launched. Astra completion must branch from dev/next-tools (not the older developer/release) after checking HEAD; do not overwrite Git integrity repair. Final integration needs real device clone/pull/commit/push, task recovery and APK artifact acceptance. No claim of working runtime until validated.
+
+
+## dev.7 — Git relocation and workspace regression hardening
+
+Astra completion was verified to have branched from 30822c01a10f87e898ce0c414e0a0205d2b5d5a6; do not modify that branch. On dev/next-tools:
+- dfc7504c93aff8e42510369dbc0bbe73fb57d4dc: canonicalize only the trusted Android storage base in DeveloperWorkspace, so alias paths use the same Git mutation guard. Keep project-directory and child symlink rejection.
+- 11c181e176aef124157f83017c3ce214fa5e5acf: add three regression source cases for alias lock sharing, .l2s/symlink rejection in Git metadata, and clone publication failure preserving the staged checkout and empty destination.
+- d870060a63a855991fe58a42f0bd8de6e7cda543: replace post-relocation connectivity-only fsck with full object verification; require clean status.
+- 400acebdcd4ccc947ed5c90aa49233a05871ae7e: require clean status before clone publication, with the existing full fsck and approved HEAD check.
+
+The stronger post-relocation check can take longer and remains bounded by the existing 120-second command timeout. It may reject a larger or problematic checkout rather than falsely report success. No tests, compilation or APK builds initiated. Static review only; run physical Android acceptance on a fresh empty project, then pull/commit/push and validate an actual APK with the local agent. Preserve preexisting signing/package and do not overwrite Astra's separate changes. 
