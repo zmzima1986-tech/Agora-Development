@@ -67,8 +67,14 @@ internal class ProjectGitHub(base: File, id: String) {
                 }
                 JSONObject().put("runs", result).toString()
             }
-            "branches", "workflows", "runs", "jobs", "artifacts", "logs" ->
+            "branches", "workflows", "runs", "jobs", "artifacts", "logs", "remote_read" ->
                 api.inspect(repo, action, options).toString()
+            "create_branch", "publish_file", "pull_request" -> {
+                require(expectedId == actual) { "Repository changed after approval" }
+                require(actual != archiveId && !repo.equals("zmzima1986-tech/Agora-Backup", true)) { "Protected archive" }
+                require(options.branch != meta.getString("default_branch")) { "Choose a development branch" }
+                api.mutate(repo, action, options).toString()
+            }
             "build" -> {
                 require(expectedId == actual) { "Repository changed after approval" }
                 require(actual != archiveId && !repo.equals("zmzima1986-tech/Agora-Backup", true)) { "Protected archive" }

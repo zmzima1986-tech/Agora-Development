@@ -14,12 +14,40 @@ internal data class GitHubOptions(
     val runId: Long? = null,
     val jobId: Long? = null,
     val offset: Int = 0,
+    val path: String = "",
+    val branch: String = "",
+    val sha: String = "",
+    val message: String = "",
+    val text: String = "",
+    val baseBranch: String = "",
 )
 
 internal fun validateNewRepositoryName(name: String): String {
     require(name.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,99}"))) { "Invalid repository name" }
     require(!name.equals("Agora-Backup", true)) { "Protected archive name" }
     return name
+}
+
+internal fun validateGitHubBranch(branch: String): String {
+    require(branch.matches(Regex("[A-Za-z0-9][A-Za-z0-9_./-]{0,160}")) &&
+        ".." !in branch && branch.split('/').all { it.isNotEmpty() && !it.startsWith('.') && !it.endsWith('.') && !it.endsWith(".lock") } &&
+        branch != "HEAD") { "Invalid Git branch" }
+    return branch
+}
+
+internal fun validateGitHubSha(sha: String, allowNew: Boolean = false): String {
+    require(sha.matches(Regex("[0-9a-f]{40}")) || (allowNew && sha == "new")) { "Expected Git SHA or new" }
+    return sha
+}
+
+internal fun encodeGitHubPath(path: String): String {
+    require(path.isNotBlank() && path.length <= 512 && path.none { it.isISOControl() || it == '\\' }) { "Invalid file path" }
+    val parts = path.split('/')
+    require(parts.size <= 32 && parts.all {
+        it.isNotBlank() && it !in setOf(".", "..") && !it.equals(".git", true) &&
+            !it.startsWith(".agora-") && it.toByteArray(Charsets.UTF_8).size <= 200
+    }) { "Expected a relative repository file path" }
+    return parts.joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
 }
 
 internal fun safeGitHubDownload(url: URL): Boolean {
@@ -83,7 +111,62 @@ internal class ProjectGitHubApi(private val token: String) {
                 paginated(items, options.page, "artifacts", listOf("id", "name", "size_in_bytes", "expired", "digest"))
             }
             "logs" -> logPage("$root/actions/jobs/${positive(options.jobId)}/logs", options.offset)
+            "remote_read" -> remoteRead(root, options)
             else -> error("Unknown GitHub read operation")
+        }
+    }
+
+    private fun remoteRead(root: String, options: GitHubOptions): JSONObject {
+        val branch = validateGitHubBranch(options.branch)
+        val path = encodeGitHubPath(options.path)
+        val ref = java.net.URLEncoder.encode(branch, "UTF-8")
+        val item = JSONObject(request("$root/contents/$path?ref=$ref"))
+        require(item.getString("type") == "file" && item.getString("encoding") == "base64" &&
+            item.getLong("size") in 0L..DeveloperWorkspace.MAX_BYTES.toLong()) { "Expected a UTF-8 file up to 256 KiB" }
+        val bytes = android.util.Base64.decode(item.getString("content"), android.util.Base64.DEFAULT)
+        require(bytes.size.toLong() == item.getLong("size"))
+        val text = Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString()
+        require('\u0000' !in text && options.offset in 0..text.length) { "Invalid text or offset" }
+        require(options.offset == text.length || !text[options.offset].isLowSurrogate()) { "Invalid Unicode offset" }
+        var end = (options.offset + 4096).coerceAtMost(text.length)
+        if (end < text.length && text[end].isLowSurrogate()) end--
+        return JSONObject().put("sha", item.getString("sha")).put("text", text.substring(options.offset, end))
+            .apply { if (end < text.length) put("next_offset", end) }
+    }
+
+    /** Remote changes are authorized by DeveloperTools and identity/default-branch checked by ProjectGitHub. */
+    fun mutate(repo: String, action: String, options: GitHubOptions): JSONObject {
+        val root = "/repos/$repo"
+        val branch = validateGitHubBranch(options.branch)
+        return when (action) {
+            "create_branch" -> {
+                val sha = validateGitHubSha(options.sha)
+                val response = JSONObject(request("$root/git/refs", JSONObject().put("ref", "refs/heads/$branch").put("sha", sha)))
+                JSONObject().put("ref", response.getString("ref")).put("sha", response.getJSONObject("object").getString("sha"))
+            }
+            "publish_file" -> {
+                val path = encodeGitHubPath(options.path)
+                val sha = validateGitHubSha(options.sha, allowNew = true)
+                val bytes = options.text.toByteArray(Charsets.UTF_8)
+                require(bytes.size <= DeveloperWorkspace.MAX_BYTES && '\u0000' !in options.text)
+                require(options.message.isNotBlank() && options.message.length <= 240 && options.message.none(Char::isISOControl))
+                val body = JSONObject().put("message", options.message).put("branch", branch)
+                    .put("content", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
+                    .apply { if (sha != "new") put("sha", sha) }
+                val response = JSONObject(request("$root/contents/$path", body, "PUT"))
+                JSONObject().put("commit_sha", response.getJSONObject("commit").getString("sha"))
+                    .put("sha", response.getJSONObject("content").getString("sha"))
+                    .put("branch", branch).put("path", options.path)
+            }
+            "pull_request" -> {
+                val base = validateGitHubBranch(options.baseBranch)
+                require(base != branch && options.message.isNotBlank() && options.message.length <= 240 &&
+                    options.message.none(Char::isISOControl)) { "Invalid pull request" }
+                val response = JSONObject(request("$root/pulls", JSONObject().put("title", options.message)
+                    .put("head", branch).put("base", base)))
+                JSONObject().put("number", response.getInt("number")).put("html_url", response.getString("html_url"))
+            }
+            else -> error("Unknown GitHub mutation")
         }
     }
 
@@ -108,11 +191,11 @@ internal class ProjectGitHubApi(private val token: String) {
             }
         }
 
-    private fun request(path: String, body: JSONObject? = null): String {
+    private fun request(path: String, body: JSONObject? = null, method: String = if (body == null) "GET" else "POST"): String {
         val c = connection(URL("https://api.github.com$path"), true)
         try {
             if (body != null) {
-                c.requestMethod = "POST"
+                c.requestMethod = method
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json")
                 val bytes = body.toString().toByteArray(Charsets.UTF_8)

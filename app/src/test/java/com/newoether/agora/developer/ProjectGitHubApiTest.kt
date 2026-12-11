@@ -12,6 +12,20 @@ class ProjectGitHubApiTest {
         }
     }
 
+    @Test fun remoteRefAndFilePathsAreValidated() {
+        assertEquals("developer/stage2", validateGitHubBranch("developer/stage2"))
+        for (ref in listOf("", "HEAD", "refs//heads", "a..b", "a/.hidden", "a.lock", "a/", "a?b")) {
+            assertTrue(ref, runCatching { validateGitHubBranch(ref) }.isFailure)
+        }
+        assertEquals("src/a%20b%3F.kt", encodeGitHubPath("src/a b?.kt"))
+        for (path in listOf("", "/a", "../a", "a/.git/config", "a\\b", "a//b")) {
+            assertTrue(path, runCatching { encodeGitHubPath(path) }.isFailure)
+        }
+        assertEquals("new", validateGitHubSha("new", true))
+        assertTrue(runCatching { validateGitHubSha("new") }.isFailure)
+        assertTrue(runCatching { validateGitHubSha("g".repeat(40)) }.isFailure)
+    }
+
     @Test fun onlyHttpsGitHubActionsStorageCanReceiveUnauthenticatedDownload() {
         assertTrue(safeGitHubDownload(URL("https://results.actions.githubusercontent.com/log")))
         assertTrue(safeGitHubDownload(URL("https://runner.blob.core.windows.net/log")))
