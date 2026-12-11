@@ -97,8 +97,10 @@ internal class ProjectGitWire(private val repo: String, private val token: Strin
             body(c, "application/x-git-receive-pack-result").use { input ->
                 requirePushStatus(input, ref)
             }
-        } catch (e: java.io.IOException) {
-            throw java.io.IOException("Push response unavailable. Read the remote branch SHA before retrying.", e)
+        } catch (e: InterruptedException) {
+            throw e
+        } catch (e: Exception) {
+            throw java.io.IOException("Push not confirmed. Read the remote branch SHA before retrying.", e)
         } finally { c.disconnect() }
     }
 

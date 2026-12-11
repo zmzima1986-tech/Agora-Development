@@ -83,8 +83,13 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
                 require(options.branch != meta.getString("default_branch"))
                 ProjectGitTransfer(base, id, requireNotNull(sandbox) { "F-Droid Linux required" }, repo, token)
                     .push(options.branch, options.localHead, options.sha) {
-                        val fresh = JSONObject(perform("repository"))
-                        require(fresh.getLong("id") == actual && fresh.getString("repository").equals(repo, true) &&
+                        val currentRecord = synchronized(ProjectGitHub::class.java) {
+                            JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8))
+                        }
+                        require(currentRecord.getString("repo") == repo && currentRecord.getLong("id") == actual &&
+                            currentRecord.getString("secret") == record.getString("secret")) { "GitHub binding changed after approval" }
+                        val fresh = request(repo, "", token)
+                        require(fresh.getLong("id") == actual && fresh.getString("full_name").equals(repo, true) &&
                             fresh.getString("default_branch") != options.branch) { "Repository or default branch changed" }
                     }.toString()
             }
