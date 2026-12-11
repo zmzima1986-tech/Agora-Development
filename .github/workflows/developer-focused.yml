@@ -20,6 +20,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+      - name: Verify locale string keys before Gradle
+        run: python3 development/checkpoint/check_locale_keys.py
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

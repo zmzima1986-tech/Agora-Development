@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="astra_git_transfer">Opérations Git</string>
+    <string name="astra_git_branch">Branche</string>
+    <string name="astra_git_remote">Commit distant : %1$s</string>
+    <string name="astra_git_local">Commit local : %1$s</string>
+    <string name="astra_git_preview">Vérifier</string>
+    <string name="astra_git_confirm">Confirmer</string>
+    <string name="astra_git_completed">Terminé au commit %1$s</string>
+    <string name="astra_git_tracking">GitHub a accepté le push. La référence de suivi locale n’a pas pu être mise à jour.</string>
+</resources>

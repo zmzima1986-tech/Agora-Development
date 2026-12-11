@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="astra_git_transfer">Operações do Git</string>
+    <string name="astra_git_branch">Branch</string>
+    <string name="astra_git_remote">Commit remoto: %1$s</string>
+    <string name="astra_git_local">Commit local: %1$s</string>
+    <string name="astra_git_preview">Revisar</string>
+    <string name="astra_git_confirm">Confirmar</string>
+    <string name="astra_git_completed">Concluído em %1$s</string>
+    <string name="astra_git_tracking">O GitHub aceitou o push. Não foi possível atualizar a referência de rastreamento local.</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="astra_git_transfer">Thao tác Git</string>
+    <string name="astra_git_branch">Nhánh</string>
+    <string name="astra_git_remote">Commit từ xa: %1$s</string>
+    <string name="astra_git_local">Commit cục bộ: %1$s</string>
+    <string name="astra_git_preview">Xem lại</string>
+    <string name="astra_git_confirm">Xác nhận</string>
+    <string name="astra_git_completed">Hoàn tất tại %1$s</string>
+    <string name="astra_git_tracking">GitHub đã chấp nhận push. Không thể cập nhật tham chiếu theo dõi cục bộ.</string>
+</resources>

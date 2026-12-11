@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="astra_git_transfer">Git 작업</string>
+    <string name="astra_git_branch">브랜치</string>
+    <string name="astra_git_remote">원격 커밋: %1$s</string>
+    <string name="astra_git_local">로컬 커밋: %1$s</string>
+    <string name="astra_git_preview">검토</string>
+    <string name="astra_git_confirm">확인</string>
+    <string name="astra_git_completed">완료된 커밋: %1$s</string>
+    <string name="astra_git_tracking">GitHub가 푸시를 수락했습니다. 로컬 추적 참조를 업데이트하지 못했습니다.</string>
+</resources>

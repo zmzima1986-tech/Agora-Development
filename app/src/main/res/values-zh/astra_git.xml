@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="astra_git_transfer">Git 操作</string>
+    <string name="astra_git_branch">分支</string>
+    <string name="astra_git_remote">远程提交：%1$s</string>
+    <string name="astra_git_local">本地提交：%1$s</string>
+    <string name="astra_git_preview">检查</string>
+    <string name="astra_git_confirm">确认</string>
+    <string name="astra_git_completed">已完成于 %1$s</string>
+    <string name="astra_git_tracking">GitHub 已接受推送。无法更新本地跟踪引用。</string>
+</resources>

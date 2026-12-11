@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="astra_git_transfer">عمليات Git</string>
+    <string name="astra_git_branch">الفرع</string>
+    <string name="astra_git_remote">الالتزام البعيد: %1$s</string>
+    <string name="astra_git_local">الالتزام المحلي: %1$s</string>
+    <string name="astra_git_preview">مراجعة</string>
+    <string name="astra_git_confirm">تأكيد</string>
+    <string name="astra_git_completed">اكتمل عند %1$s</string>
+    <string name="astra_git_tracking">قبل GitHub عملية الدفع. تعذّر تحديث مرجع التتبّع المحلي.</string>
+</resources>

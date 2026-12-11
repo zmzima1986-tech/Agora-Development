@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="astra_git_transfer">Git 操作</string>
+    <string name="astra_git_branch">ブランチ</string>
+    <string name="astra_git_remote">リモートコミット：%1$s</string>
+    <string name="astra_git_local">ローカルコミット：%1$s</string>
+    <string name="astra_git_preview">確認</string>
+    <string name="astra_git_confirm">確定</string>
+    <string name="astra_git_completed">完了：%1$s</string>
+    <string name="astra_git_tracking">GitHub はプッシュを受理しました。ローカルの追跡参照を更新できませんでした。</string>
+</resources>
