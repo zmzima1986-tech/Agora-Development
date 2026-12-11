@@ -3,7 +3,7 @@ package com.newoether.agora.developer
 internal object ProjectAndroidWorkflow {
     const val PATH = ".github/workflows/agora-android-apk.yml"
 
-    fun create(branch: String, task: String, apkPath: String, javaVersion: Int): String {
+    fun create(branch: String, task: String, apkPath: String, javaVersion: Int, directory: String): String {
         validateGitHubBranch(branch)
         ProjectAndroidBuild.validateTask(task)
         require(javaVersion in setOf(17, 21)) { "Choose JDK 17 or 21" }
@@ -11,6 +11,7 @@ internal object ProjectAndroidWorkflow {
             apkPath.split('/').all { it.matches(Regex("[a-zA-Z0-9_][a-zA-Z0-9_.-]*")) }) {
             "Expected one plain project-relative APK path"
         }
+        val root = if (directory.isEmpty()) "." else directory.also(ProjectAndroidBuild::validateDirectory)
         // All interpolated values are allowlisted; no GitHub expressions, globs or shell fragments.
         return """
             |name: Android APK
@@ -34,6 +35,7 @@ internal object ProjectAndroidWorkflow {
             |          java-version: '$javaVersion'
             |      - uses: android-actions/setup-android@v4
             |      - name: Assemble APK
+            |        working-directory: '$root'
             |        run: sh ./gradlew --no-daemon --console=plain '$task'
             |      - uses: actions/upload-artifact@v4
             |        with:

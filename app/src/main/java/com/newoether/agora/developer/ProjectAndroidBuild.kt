@@ -3,6 +3,18 @@ package com.newoether.agora.developer
 internal object ProjectAndroidBuild {
     private val assembleTask = Regex("(?::(?:[A-Za-z0-9_][A-Za-z0-9_.-]*:)*|)assemble(?:[A-Z][A-Za-z0-9_]*)?")
 
+    fun validateDirectory(directory: String) {
+        require(directory.length in 1..160 && directory.split('/').all { it.matches(Regex("[a-zA-Z0-9_][a-zA-Z0-9_.-]*")) }) {
+            "Expected a plain relative Gradle root"
+        }
+    }
+
+    fun inDirectory(directory: String, script: String): String {
+        if (directory.isEmpty()) return script
+        validateDirectory(directory)
+        return "cd './$directory' || exit 2\n$script"
+    }
+
     fun validateTask(task: String): String {
         require(task.length in 1..160 && assembleTask.matches(task)) { "Expected a Gradle assemble task, e.g. :app:assembleDebug" }
         return task

@@ -25,6 +25,7 @@ internal class DeveloperTools(
     private val sandbox: com.newoether.agora.sandbox.SandboxManager? = null,
     private val approveCommand: suspend (String, String) -> Boolean = { _, _ -> false },
     private val downloads: android.content.ContentResolver? = null,
+    private val assets: android.content.res.AssetManager? = null,
     private val approve: suspend (id: String, path: String, text: String) -> Boolean,
 ) : ToolProvider {
     private val path = ToolProperty("string", "Relative path inside this project")
@@ -62,13 +63,15 @@ internal class DeveloperTools(
                 "page" to ToolProperty("integer", "Page number, starts at 1"),
                 "log_offset" to ToolProperty("integer", "Character offset from next_offset for logs")), "action"),
         tool("project_android", "Local Android build in this project's installed F-Droid Linux. environment reports observed prerequisites. assemble runs the project's Gradle wrapper as a background job. Use project_terminal wait/tail/output for its job_id. Commit fixes and pass the new source_sha to rebuild. Use GitHub Actions if the guest lacks a compatible Android toolchain.",
-            mapOf("action" to ToolProperty("string", "environment, assemble, prepare_workflow, inspect_apk, export_apk"),
+            mapOf("action" to ToolProperty("string", "create_project, environment, assemble, prepare_workflow, inspect_apk, export_apk"),
                 "path" to ToolProperty("string", "Project-relative APK for inspection/export; omit for an already downloaded Actions artifact"),
                 "sha256" to ToolProperty("string", "Required exact SHA-256 from inspect_apk or download_apk for export to Downloads"),
                 "run_id" to ToolProperty("integer", "For exporting an already downloaded Actions artifact"),
                 "artifact_id" to ToolProperty("integer", "Exact downloaded artifact for export"),
                 "branch" to ToolProperty("string", "prepare_workflow: non-default project branch; its next push triggers a build"),
                 "apk_path" to ToolProperty("string", "prepare_workflow: one exact relative APK output path"),
+                "directory" to ToolProperty("string", "New child directory for create_project, or existing Gradle root for environment/assemble/prepare_workflow; omit for workspace root"),
+                "application_id" to ToolProperty("string", "create_project: Android package name such as org.example.notes"),
                 "source_sha" to ToolProperty("string", "assemble: optional full Git HEAD of a clean working tree, use on each commit"),
                 "java_version" to ToolProperty("integer", "prepare_workflow: JDK major 17 or 21 for this project"),
                 "task" to ToolProperty("string", "Exact assemble task, e.g. :app:assembleDebug"),
@@ -138,6 +141,30 @@ internal class DeveloperTools(
         val args = Json.parseToJsonElement(arguments).jsonObject
         val path = args["path"]?.jsonPrimitive?.content.orEmpty()
         val android = if (name == "project_android") args.getValue("action").jsonPrimitive.content else null
+        val directory = args["directory"]?.jsonPrimitive?.content.orEmpty()
+        if (android != null && directory.isNotEmpty()) ProjectAndroidBuild.validateDirectory(directory)
+        if (android == "create_project") {
+            val resources = requireNotNull(assets) { "Gradle wrapper assets unavailable" }
+            val appId = args.getValue("application_id").jsonPrimitive.content
+            ProjectAndroidStarter.validateId(appId)
+            require(directory.isNotEmpty()) { "Select a new child directory" }
+            val guard = localGuard(id, ProjectPermissionAction.WRITE)
+            if (guard == null) check(approveCommand(id, "Создать Android-проект $appId в $directory/ с Gradle wrapper?")) {
+                "User declined project creation"
+            }
+            val job = currentCoroutineContext()
+            val active = { job.ensureActive(); requireWorkspaceEnabled(); guard?.invoke(); Unit }
+            return runInterruptible(Dispatchers.IO) {
+                active()
+                workspace.createAndroidDirectory(directory, { ProjectAndroidStarter.populate(it, appId, resources) }, active)
+                buildJsonObject {
+                    put("directory", directory)
+                    put("application_id", appId)
+                    put("task", ":app:assembleDebug")
+                    put("apk_path", "$directory/app/build/outputs/apk/debug/app-debug.apk")
+                }.toString()
+            }
+        }
         if (android == "prepare_workflow") {
             val client = ProjectGitHub(base, id)
             val binding = requireNotNull(client.permissionBinding()) { "Connect the destination repository first" }
@@ -146,7 +173,7 @@ internal class DeveloperTools(
             require(binding.repositoryId == repo.getLong("id") && binding.repository.equals(repo.getString("repository"), true))
             require(ref != repo.getString("default_branch") && !binding.repository.equals("zmzima1986-tech/Agora-Backup", true))
             val workflow = ProjectAndroidWorkflow.create(ref, args.getValue("task").jsonPrimitive.content,
-                args.getValue("apk_path").jsonPrimitive.content, args.getValue("java_version").jsonPrimitive.content.toInt())
+                args.getValue("apk_path").jsonPrimitive.content, args.getValue("java_version").jsonPrimitive.content.toInt(), directory)
             val target = ProjectAndroidWorkflow.PATH
             runInterruptible(Dispatchers.IO) { workspace.checkWriteRevision(target, "new") }
             check(approve(id, "${binding.repository} / $ref / $target", workflow)) { "User declined the workflow" }
@@ -214,7 +241,8 @@ internal class DeveloperTools(
             return when (action) {
                 "start" -> {
                     check(manager.isAvailableSync()) { "Install F-Droid Linux first" }
-                    val command = if (android == "assemble") ProjectAndroidBuild.assemble(args.getValue("task").jsonPrimitive.content, args["source_sha"]?.jsonPrimitive?.content)
+                    val command = if (android == "assemble") ProjectAndroidBuild.inDirectory(directory, ProjectAndroidBuild.assemble(
+                        args.getValue("task").jsonPrimitive.content, args["source_sha"]?.jsonPrimitive?.content))
                         else args.getValue("command").jsonPrimitive.content
                     val timeout = args["timeout_ms"]?.let { it.jsonPrimitive.content.toInt() }
                         ?: if (android == "assemble") 1_800_000 else 600_000
@@ -429,7 +457,7 @@ internal class DeveloperTools(
             return client.perform(action, ref, bound.getLong("id"), options.copy(branch = ref, sha = sha), authorization = guard)
         }
         if (name == "project_shell" || android == "environment") {
-            val command = if (android == "environment") ProjectAndroidBuild.environment else args.getValue("command").jsonPrimitive.content
+            val command = if (android == "environment") ProjectAndroidBuild.inDirectory(directory, ProjectAndroidBuild.environment) else args.getValue("command").jsonPrimitive.content
             val timeout = args["timeout_ms"]?.let { requireNotNull(it.jsonPrimitive.intOrNull) } ?: 30_000
             validateProjectShell(command, timeout)
             val manager = requireNotNull(sandbox) { "Linux requires the F-Droid build and an installed sandbox." }

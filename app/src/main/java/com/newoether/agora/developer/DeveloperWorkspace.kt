@@ -72,6 +72,24 @@ internal class DeveloperWorkspace(base: File, id: String) {
         Unit
     }
 
+    fun createAndroidDirectory(name: String, populate: (File) -> Unit, checkActive: () -> Unit) {
+        require(validateParts(name).size == 1) { "Choose one new directory under the project root" }
+        val destination = synchronized(lock) {
+            requireEditable()
+            resolve(name).also { require(!Files.exists(it, NOFOLLOW_LINKS)) { "Directory already exists" } }
+        }
+        val stage = Files.createTempDirectory(root.parent, ".agora-android-")
+        try {
+            populate(stage.toFile())
+            synchronized(lock) {
+                checkActive()
+                requireEditable()
+                check(resolve(name) == destination && !Files.exists(destination, NOFOLLOW_LINKS)) { "Destination changed" }
+                Files.move(stage, destination, ATOMIC_MOVE)
+            }
+        } finally { stage.toFile().deleteRecursively() }
+    }
+
     private fun validateParts(name: String): List<String> {
         require(name.length <= 512 && name.none { it.isISOControl() || it == '\\' }) { "Invalid path" }
         val parts = name.split('/')
