@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_app_help">GitHub にログインし、非公開の Agora App の登録と選択したリポジトリへのインストールを一度だけ承認してください。トークンのコピーは不要です。</string>
+    <string name="github_auth_install_help">GitHub でアクセスを許可したら、ここに戻ってリポジトリを選択してください。</string>
+    <string name="github_auth_manage">GitHub アクセスの管理</string>
+    <string name="github_auth_manual">手動トークン（任意）</string>
+</resources>

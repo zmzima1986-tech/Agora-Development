@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_app_help">登入 GitHub。只需一次核准註冊私人 Agora 應用程式並安裝到所選儲存庫。無需複製權杖。</string>
+    <string name="github_auth_install_help">在 GitHub 上允許存取後，返回此處並選擇儲存庫。</string>
+    <string name="github_auth_manage">管理 GitHub 存取權限</string>
+    <string name="github_auth_manual">手動權杖（選填）</string>
+</resources>

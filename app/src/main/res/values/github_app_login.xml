@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_app_help">Sign in on GitHub. Approve the one-time private Agora App registration and installation on your selected repositories. No token to copy.</string>
+    <string name="github_auth_install_help">After allowing access on GitHub, return here and select a repository.</string>
+    <string name="github_auth_manage">Manage GitHub access</string>
+    <string name="github_auth_manual">Manual token (optional)</string>
+</resources>

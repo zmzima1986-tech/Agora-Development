@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_app_help">GitHub에 로그인하고 비공개 Agora 앱의 등록 및 선택한 저장소에 설치를 한 번만 승인하세요. 토큰을 복사할 필요가 없습니다.</string>
+    <string name="github_auth_install_help">GitHub에서 접근을 허용한 후 돌아와 저장소를 선택하세요.</string>
+    <string name="github_auth_manage">GitHub 접근 관리</string>
+    <string name="github_auth_manual">수동 토큰(선택 사항)</string>
+</resources>

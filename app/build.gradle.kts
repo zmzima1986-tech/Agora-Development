@@ -15,11 +15,6 @@ if (keystorePropertiesFile.exists()) {
 }
 
 val developerInstall = providers.gradleProperty("agoraDevelopmentInstall").orNull == "true"
-// Public GitHub App client ID only. Never embed a client secret or installation private key.
-val githubClientId = providers.environmentVariable("AGORA_GITHUB_CLIENT_ID").orElse("").get().trim()
-require(githubClientId.isEmpty() || githubClientId.matches(Regex("[A-Za-z0-9.]{8,100}"))) {
-    "Invalid AGORA_GITHUB_CLIENT_ID"
-}
 
 android {
     namespace = "com.newoether.agora"
@@ -49,7 +44,6 @@ android {
         targetSdk = 36
         versionCode = if (developerInstall) 41 else 37
         versionName = if (developerInstall) "2.3.4-dev.4" else "2.3.4"
-        resValue("string", "agora_github_client_id", githubClientId)
         manifestPlaceholders["agoraAppLabel"] = if (developerInstall) "Agora Developer" else "@string/app_name"
 
 

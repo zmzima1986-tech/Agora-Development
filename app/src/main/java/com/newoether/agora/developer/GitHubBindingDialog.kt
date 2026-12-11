@@ -1,8 +1,5 @@
 package com.newoether.agora.developer
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.newoether.agora.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -24,123 +22,126 @@ import kotlinx.coroutines.withContext
 internal fun GitHubBindingDialog(git: ProjectGitHub, onClose: () -> Unit, onSaved: () -> Unit) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val clientId = stringResource(R.string.agora_github_client_id)
-    val configured = validGitHubClientId(clientId)
-    var repo by remember { mutableStateOf(git.permissionBinding()?.repository.orEmpty()) }
+    var appUrl by remember { mutableStateOf<String?>(null) }
+    var initialized by remember { mutableStateOf(false) }
+    var manual by remember { mutableStateOf(false) }
     var token by remember { mutableStateOf("") }
-    var deviceToken by remember { mutableStateOf<String?>(null) }
-    var code by remember { mutableStateOf<GitHubDeviceCode?>(null) }
-    var repositories by remember { mutableStateOf<List<String>>(emptyList()) }
-    var page by remember { mutableIntStateOf(1) }
-    var nextPage by remember { mutableStateOf<Int?>(null) }
+    var repo by remember { mutableStateOf(git.permissionBinding()?.repository.orEmpty()) }
+    var options by remember { mutableStateOf<List<GitHubInstalledRepository>>(emptyList()) }
+    var selected by remember { mutableStateOf<GitHubInstalledRepository?>(null) }
+    var filter by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var signingIn by remember { mutableStateOf(false) }
+    var refresh by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
-    suspend fun listRepos(secret: String, requestedPage: Int) {
-        val result = withContext(Dispatchers.IO) { ProjectGitHubApi(secret).repositories(requestedPage) }
-        val rows = result.getJSONArray("repositories")
-        repositories = (0 until rows.length()).map { rows.getJSONObject(it) }
-            .filter { !it.optBoolean("archived") }.map { it.getString("full_name") }
-        page = requestedPage
-        nextPage = result.optInt("next_page", 0).takeIf { it > requestedPage }
+    val failure = stringResource(R.string.github_auth_failed)
+    fun browse(url: String) {
+        uriHandler.openUri(url)
     }
-    fun openBrowser(url: String) {
-        try { uriHandler.openUri(url) }
-        catch (_: Exception) { error = context.getString(R.string.github_auth_failed) }
+
+    LaunchedEffect(git) {
+        try {
+            appUrl = withContext(Dispatchers.IO) { git.localAppStore.read()?.installUrl }
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { error = failure }
+        finally { initialized = true }
     }
-    AlertDialog(onDismissRequest = { if (!busy) onClose() }, title = { Text("GitHub") }, text = {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (configured && deviceToken == null && !signingIn) {
-                Button(enabled = !busy, onClick = {
-                    signingIn = true
-                    error = ""
-                    scope.launch {
-                        try {
-                            val login = GitHubDeviceLogin(clientId)
-                            val session = login.start()
-                            code = session
-                            val secret = login.await(session)
-                            deviceToken = secret
-                            code = null
-                            listRepos(secret, 1)
-                        } catch (e: CancellationException) { throw e }
-                        catch (_: Exception) { error = context.getString(R.string.github_auth_failed) }
-                        finally { signingIn = false; code = null }
-                    }
-                }) { Text(stringResource(R.string.github_auth_sign_in)) }
+    LaunchedEffect(appUrl, refresh, manual) {
+        if (appUrl == null || manual) return@LaunchedEffect
+        busy = true
+        error = ""
+        try {
+            // Give the user time to finish the official installation page. Stop polling once a repository is available.
+            for (attempt in 0..11) {
+                options = git.installedRepositories()
+                if (options.isNotEmpty()) break
+                if (attempt < 11) delay(5000)
             }
-            if (signingIn) {
-                code?.let { session ->
-                    Text(stringResource(R.string.github_auth_code))
-                    Text(session.userCode, style = MaterialTheme.typography.headlineSmall)
-                    Button(onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("GitHub device code", session.userCode))
-                        openBrowser("https://github.com/login/device")
-                    }) { Text(stringResource(R.string.github_auth_open)) }
-                }
+            selected = options.firstOrNull { it == selected } ?: options.firstOrNull { it.name.equals(repo, true) }
+                ?: options.singleOrNull()
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { error = failure }
+        finally { busy = false }
+    }
+    AlertDialog(onDismissRequest = { onClose() }, title = { Text("GitHub") }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!initialized || signingIn) {
+                Text(stringResource(R.string.github_auth_app_help))
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-            } else {
-                if (deviceToken == null) {
-                    Text(stringResource(R.string.github_auth_template_help))
-                    Button(enabled = !busy, onClick = { openBrowser(githubTokenTemplate(repo)) }) {
-                        Text(stringResource(R.string.github_auth_template))
+            } else if (!manual) {
+                if (appUrl == null) {
+                    Text(stringResource(R.string.github_auth_app_help))
+                    Button(enabled = !busy, onClick = {
+                        signingIn = true
+                        error = ""
+                        scope.launch {
+                            try {
+                                val registered = GitHubAppRegistration().use { flow ->
+                                    browse(flow.startUrl)
+                                    flow.complete(git.localAppStore)
+                                }
+                                appUrl = registered.installUrl
+                            } catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { error = failure }
+                            finally { signingIn = false }
+                        }
+                    }) { Text(stringResource(R.string.github_auth_sign_in)) }
+                } else {
+                    Text(stringResource(R.string.github_auth_install_help))
+                    Button(onClick = { try { browse(requireNotNull(appUrl)) } catch (_: Exception) { error = failure } }) {
+                        Text(stringResource(R.string.github_auth_manage))
                     }
-                    OutlinedTextField(token, { token = it; repositories = emptyList(); page = 1; nextPage = null }, singleLine = true,
-                        enabled = !busy, visualTransformation = PasswordVisualTransformation(), label = { Text("GitHub token") })
+                    TextButton(onClick = { refresh++ }) { Text(stringResource(R.string.github_auth_repositories)) }
+                    if (options.isNotEmpty()) {
+                        OutlinedTextField(filter, { filter = it }, singleLine = true,
+                            label = { Text("owner/repository") })
+                        for (item in options.filter { it.name.contains(filter, true) }.take(100)) {
+                            Row {
+                                RadioButton(selected = selected == item, enabled = !busy, onClick = { selected = item })
+                                TextButton(enabled = !busy, onClick = { selected = item }) { Text(item.name) }
+                            }
+                        }
+                    }
                 }
+                TextButton(enabled = !busy, onClick = { manual = true; error = "" }) {
+                    Text(stringResource(R.string.github_auth_manual))
+                }
+            } else {
+                // Legacy fallback only. Normal sign-in never asks the user to create or copy a token.
                 OutlinedTextField(repo, { repo = it }, singleLine = true, enabled = !busy,
                     label = { Text("owner/repository") })
-                val secret = deviceToken ?: token.trim()
-                if (secret.isNotBlank()) {
-                    TextButton(enabled = !busy, onClick = {
-                        busy = true; error = ""
-                        scope.launch {
-                            try { listRepos(secret, 1) }
-                            catch (e: CancellationException) { throw e }
-                            catch (_: Exception) { error = context.getString(R.string.github_auth_failed) }
-                            finally { busy = false }
-                        }
-                    }) { Text(stringResource(R.string.github_auth_repositories)) }
+                OutlinedTextField(token, { token = it }, singleLine = true, enabled = !busy,
+                    visualTransformation = PasswordVisualTransformation(), label = { Text("GitHub token") })
+                TextButton(enabled = !busy, onClick = { try { browse(githubTokenTemplate(repo)) } catch (_: Exception) { error = failure } }) {
+                    Text(stringResource(R.string.github_auth_template))
                 }
-                for (name in repositories) {
-                    Row {
-                        RadioButton(selected = repo.equals(name, true), enabled = !busy, onClick = { repo = name })
-                        TextButton(enabled = !busy, onClick = { repo = name }) { Text(name) }
-                    }
-                }
-                if (page > 1 || nextPage != null) Row {
-                    for (delta in listOf(-1, 1)) TextButton(enabled = !busy &&
-                        (if (delta < 0) page > 1 else nextPage != null),
-                        onClick = {
-                            val requested = if (delta < 0) page - 1 else nextPage ?: return@TextButton
-                            busy = true; error = ""
-                            scope.launch {
-                                try { listRepos(secret, requested) }
-                                catch (e: CancellationException) { throw e }
-                                catch (_: Exception) { error = context.getString(R.string.github_auth_failed) }
-                                finally { busy = false }
-                            }
-                        }) { Text(stringResource(if (delta > 0) R.string.project_terminal_newer else R.string.project_terminal_older)) }
+                TextButton(enabled = !busy, onClick = { token = ""; manual = false; error = "" }) {
+                    Text(stringResource(R.string.github_auth_sign_in))
                 }
             }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
         }
     }, confirmButton = {
-        val secret = deviceToken ?: token.trim()
-        TextButton(enabled = !busy && !signingIn && repo.isNotBlank() && secret.isNotBlank(), onClick = {
+        val ready = if (manual) repo.isNotBlank() && token.isNotBlank() else selected != null
+        TextButton(enabled = initialized && !busy && !signingIn && ready, onClick = {
             busy = true
-            val selected = repo.trim()
+            val legacy = manual
+            val chosen = selected
+            val name = repo.trim()
+            val secret = token.trim()
             scope.launch {
-                try { git.bind(selected, secret); token = ""; deviceToken = null; onSaved() }
-                catch (e: CancellationException) { throw e }
-                catch (_: Exception) { error = context.getString(R.string.github_auth_failed) }
+                try {
+                    if (legacy) git.bind(name, secret) else git.bindInstalled(requireNotNull(chosen))
+                    token = ""
+                    onSaved()
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { error = failure }
                 finally { busy = false }
             }
         }) { Text(stringResource(R.string.save)) }
     }, dismissButton = {
-        TextButton(onClick = onClose, enabled = !busy) { Text(stringResource(R.string.cancel)) }
+        TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) }
     })
 }

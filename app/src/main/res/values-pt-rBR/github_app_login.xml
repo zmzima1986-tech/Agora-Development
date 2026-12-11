@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_app_help">Entre no GitHub. Autorize uma vez o registro do app privado Agora e a instalação nos repositórios escolhidos. Não é preciso copiar token.</string>
+    <string name="github_auth_install_help">Depois de autorizar o acesso no GitHub, volte aqui e selecione um repositório.</string>
+    <string name="github_auth_manage">Gerenciar acesso ao GitHub</string>
+    <string name="github_auth_manual">Token manual (opcional)</string>
+</resources>

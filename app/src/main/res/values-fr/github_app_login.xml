@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_app_help">Connectez-vous à GitHub. Autorisez une fois l’enregistrement de l’application Agora privée et son installation sur les dépôts choisis. Aucun jeton à copier.</string>
+    <string name="github_auth_install_help">Après avoir autorisé l’accès sur GitHub, revenez ici et choisissez un dépôt.</string>
+    <string name="github_auth_manage">Gérer l’accès GitHub</string>
+    <string name="github_auth_manual">Jeton manuel (facultatif)</string>
+</resources>

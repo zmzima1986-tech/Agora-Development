@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_app_help">Đăng nhập GitHub. Cho phép đăng ký ứng dụng Agora riêng tư và cài đặt vào các kho đã chọn một lần. Không cần sao chép mã.</string>
+    <string name="github_auth_install_help">Sau khi cho phép truy cập trên GitHub, quay lại đây và chọn kho.</string>
+    <string name="github_auth_manage">Quản lý truy cập GitHub</string>
+    <string name="github_auth_manual">Mã thủ công (tùy chọn)</string>
+</resources>

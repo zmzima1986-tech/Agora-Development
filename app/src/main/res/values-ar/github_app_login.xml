@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_app_help">سجّل الدخول إلى GitHub ووافق مرة واحدة على تسجيل تطبيق Agora الخاص وتثبيته للمستودعات المحددة. لا حاجة لنسخ رمز.</string>
+    <string name="github_auth_install_help">بعد السماح بالوصول على GitHub، عد إلى هنا واختر مستودعًا.</string>
+    <string name="github_auth_manage">إدارة وصول GitHub</string>
+    <string name="github_auth_manual">رمز يدوي (اختياري)</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_app_help">Войдите на GitHub. Один раз разрешите создание закрытого приложения Agora и его доступ к выбранным репозиториям. Копировать ключи не нужно.</string>
+    <string name="github_auth_install_help">После разрешения доступа на GitHub вернитесь сюда и выберите репозиторий.</string>
+    <string name="github_auth_manage">Управление доступом GitHub</string>
+    <string name="github_auth_manual">Ручной ключ (необязательно)</string>
+</resources>

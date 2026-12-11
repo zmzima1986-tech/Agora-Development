@@ -202,7 +202,6 @@ jobs:
       - name: Build F-Droid Release APK
         env:
           ORG_GRADLE_PROJECT_agoraDevelopmentInstall: ${{ github.repository == 'zmzima1986-tech/Agora-Development' && github.event_name != 'pull_request' }}
-          AGORA_GITHUB_CLIENT_ID: ${{ vars.AGORA_GITHUB_CLIENT_ID }}
           AGORA_DEV_SIGNING_STORE: ${{ runner.temp }}/agora-developer.p12
           AGORA_DEV_SIGNING_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.AGORA_DEV_STORE_PASSWORD || '' }}
         run: |

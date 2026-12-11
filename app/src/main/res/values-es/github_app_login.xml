@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_app_help">Inicia sesión en GitHub. Autoriza una vez el registro de la aplicación privada Agora y su instalación en los repositorios elegidos. No necesitas copiar un token.</string>
+    <string name="github_auth_install_help">Después de autorizar el acceso en GitHub, vuelve aquí y elige un repositorio.</string>
+    <string name="github_auth_manage">Gestionar acceso a GitHub</string>
+    <string name="github_auth_manual">Token manual (opcional)</string>
+</resources>

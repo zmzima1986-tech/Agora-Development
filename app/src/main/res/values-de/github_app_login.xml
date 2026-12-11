@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_app_help">Melde dich bei GitHub an. Genehmige einmal die Registrierung der privaten Agora-App und die Installation für ausgewählte Repositories. Kein Token zum Kopieren.</string>
+    <string name="github_auth_install_help">Kehre nach der Freigabe auf GitHub zurück und wähle ein Repository.</string>
+    <string name="github_auth_manage">GitHub-Zugriff verwalten</string>
+    <string name="github_auth_manual">Manuelles Token (optional)</string>
+</resources>

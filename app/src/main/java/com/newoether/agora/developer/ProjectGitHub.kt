@@ -17,6 +17,34 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
     private val file = File(base, "developer-github/$id.json")
     private val slug = Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
     private val archiveId = 1491465051L
+    internal val localAppStore = GitHubLocalAppStore(base)
+
+    suspend fun installedRepositories(): List<GitHubInstalledRepository> = withContext(Dispatchers.IO) {
+        val app = requireNotNull(localAppStore.read()) { "Connect GitHub first" }
+        GitHubLocalAppClient(app).repositories()
+    }
+
+    suspend fun bindInstalled(selected: GitHubInstalledRepository) = withContext(Dispatchers.IO) {
+        val app = requireNotNull(localAppStore.read()) { "Connect GitHub first" }
+        val token = GitHubLocalAppClient(app).token(selected.installationId, selected.id)
+        val meta = request(selected.name, "", token)
+        require(meta.getLong("id") == selected.id && meta.getString("full_name").equals(selected.name, true))
+        check(localAppStore.read()?.revision == app.revision) { "GitHub App changed" }
+        saveBinding(JSONObject().put("repo", meta.getString("full_name")).put("id", selected.id)
+            .put("kind", "installation").put("installation_id", selected.installationId)
+            .put("app_revision", app.revision).put("binding_nonce", java.util.UUID.randomUUID().toString()))
+    }
+
+    private fun saveBinding(record: JSONObject) {
+        synchronized(ProjectGitHub::class.java) {
+            file.parentFile?.mkdirs()
+            val atomic = AtomicFile(file)
+            val out = atomic.startWrite()
+            try { out.write(record.toString().toByteArray()); atomic.finishWrite(out) }
+            catch (e: Exception) { atomic.failWrite(out); throw e }
+        }
+        projectPermissions.revoke(base, id)
+    }
 
     suspend fun bind(repository: String, token: String) = withContext(Dispatchers.IO) {
         require(slug.matches(repository) && repository.substringAfter('/') !in setOf(".", ".."))
@@ -27,15 +55,7 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
         val encrypted = synchronized(SecretCrypto) { SecretCrypto.encrypt(token) }
         check(encrypted != token && SecretCrypto.isEncrypted(encrypted)) { "Android Keystore unavailable" }
         val record = JSONObject().put("repo", repository).put("id", meta.getLong("id")).put("secret", encrypted)
-        synchronized(ProjectGitHub::class.java) {
-            file.parentFile?.mkdirs()
-            val atomic = AtomicFile(file)
-            val out = atomic.startWrite()
-            try { out.write(record.toString().toByteArray()); atomic.finishWrite(out) }
-            catch (e: Exception) { atomic.failWrite(out); throw e }
-        }
-        projectPermissions.revoke(base, id)
-        Unit
+        saveBinding(record)
     }
 
     /** Non-secret identity; never exposes the encrypted credential or its digest to a model. */
@@ -56,7 +76,22 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
         val record = synchronized(ProjectGitHub::class.java) { JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8)) }
         val repo = record.getString("repo")
         require(slug.matches(repo))
-        val token = SecretCrypto.decrypt(record.getString("secret"))
+        val app = if (record.optString("kind") == "installation") {
+            requireNotNull(localAppStore.read()) { "Reconnect GitHub" }.also {
+                require(it.revision == record.getString("app_revision")) { "GitHub App changed; reconnect project" }
+            }
+        } else null
+        val installed = app?.let(::GitHubLocalAppClient)
+        val installationId = if (installed != null) record.getLong("installation_id") else 0L
+        if (installed != null) {
+            when (action) {
+                "account" -> return@withContext installed.account(installationId).toString()
+                "repositories" -> return@withContext installed.repositoriesPage(installationId, options.page).toString()
+                "create" -> error("Create the repository on GitHub, then add it to Agora access. Installation tokens cannot create personal repositories.")
+            }
+        }
+        val token = if (installed != null) installed.token(installationId, record.getLong("id"))
+            else SecretCrypto.decrypt(record.getString("secret"))
         check(token.isNotBlank()) { "Reconnect GitHub" }
         val api = ProjectGitHubApi(token)
         when (action) {
@@ -75,8 +110,8 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
                 val current = synchronized(ProjectGitHub::class.java) {
                     JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8))
                 }
-                require(current.getString("repo") == repo && current.getLong("id") == actual &&
-                    current.getString("secret") == record.getString("secret")) { "GitHub binding changed after approval" }
+                require(current.toString() == record.toString()) { "GitHub binding changed after approval" }
+                if (app != null) require(localAppStore.read()?.revision == app.revision) { "GitHub App changed after approval" }
             }
             checkBinding()
             val fresh = request(repo, "", token)
@@ -162,6 +197,7 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
                 require(expectedId == actual) { "Repository changed after approval" }
                 require(actual != archiveId && !repo.equals("zmzima1986-tech/Agora-Backup", true)) { "Protected archive" }
                 require(options.branch != meta.getString("default_branch")) { "Choose a development branch" }
+                revalidateGitBinding(protectDefault = true)
                 api.mutate(repo, action, options).toString()
             }
             "build" -> {

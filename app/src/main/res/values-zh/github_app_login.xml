@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="github_auth_app_help">登录 GitHub。只需一次批准注册私有 Agora 应用并安装到所选仓库。无需复制令牌。</string>
+    <string name="github_auth_install_help">在 GitHub 上允许访问后，返回此处并选择仓库。</string>
+    <string name="github_auth_manage">管理 GitHub 访问权限</string>
+    <string name="github_auth_manual">手动令牌（可选）</string>
+</resources>
