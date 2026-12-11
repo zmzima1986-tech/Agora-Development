@@ -49,7 +49,7 @@ internal fun DeveloperTaskPoint.admitBatch(calls: List<StreamEvent.ToolCallReque
         phase != "active" || inFlight -> error("Задача не принимает вызовы")
         keys.any { it in effects } || keys.size != keys.distinct().size -> "Повтор операции с теми же аргументами"
         effects.size + keys.size > 2048 -> "Достигнут предел журнала операций задачи"
-        else -> return copy(inFlight = true, pendingKeys = emptyList())
+        else -> return copy(inFlight = true, pendingKeys = emptyList(), dispatchJournalVersion = 1)
     }
     return copy(phase = "paused", reason = reason)
 }
