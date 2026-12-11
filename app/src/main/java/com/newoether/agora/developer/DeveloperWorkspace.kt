@@ -28,6 +28,7 @@ internal class DeveloperWorkspace(base: File, id: String) {
         private val locks = Array(32) { Any() }
     }
 
+    private val apkRoot = File(base.canonicalFile, "developer-projects/$id")
     private val lock = locks[Math.floorMod(id.hashCode(), locks.size)]
 
     private fun resolve(name: String, allowRoot: Boolean = false): java.nio.file.Path {
@@ -187,6 +188,26 @@ internal class DeveloperWorkspace(base: File, id: String) {
         var end = (offset + limit).coerceAtMost(text.length)
         if (end < text.length && text[end].isLowSurrogate()) end--
         ProjectPage(text.substring(offset, end), hash(bytes), end.takeIf { it < text.length })
+    }
+
+    /** Pin the opened inode before copying. A concurrent rename or symlink must never redirect the read. */
+    fun copyApk(name: String, snapshot: File) {
+        require(name.endsWith(".apk", ignoreCase = true))
+        val path = synchronized(lock) { resolve(name) }
+        val flags = android.system.OsConstants.O_RDONLY or android.system.OsConstants.O_NOFOLLOW or android.system.OsConstants.O_NONBLOCK
+        val fd = android.system.Os.open(path.toString(), flags, 0)
+        try {
+            val stat = android.system.Os.fstat(fd)
+            require(android.system.OsConstants.S_ISREG(stat.st_mode) && stat.st_size in 1..ProjectApkArtifact.MAX_APK_BYTES)
+            android.os.ParcelFileDescriptor.dup(fd).use { pinned ->
+                check(android.system.Os.readlink("/proc/self/fd/${pinned.fd}") == File(apkRoot, name).path) { "APK path changed" }
+                java.io.FileInputStream(pinned.fileDescriptor).use { input ->
+                    snapshot.outputStream().use { out ->
+                        check(ProjectApkArtifact.copyBounded(input, out, stat.st_size) == stat.st_size) { "APK changed while copying" }
+                    }
+                }
+            }
+        } finally { android.system.Os.close(fd) }
     }
 
     /** One directory page per call; report the files skipped by the text search. */

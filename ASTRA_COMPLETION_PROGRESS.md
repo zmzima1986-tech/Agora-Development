@@ -19,3 +19,7 @@
 Добавлен ProjectAndroidBuild.kt, изменены DeveloperTools.kt, DeveloperTaskProgress.kt и GenerationToolExecutor.kt. project_android environment проверяет наличие Java, wrapper, local.properties и каталогов SDK в госте. assemble запускает указанную задачу через Gradle wrapper в каталоге проекта. Используются исходные разрешения SHELL и диспетчер фоновых заданий, job_id, журнал, exit_code и остановка через project_terminal. Наличие файлов не доказывает совместимость SDK/NDK с ARM. Далее — проверка и сохранение выходного APK для пользователя. Gradle не запускался.
 
 При чтении исходника обнаружена ошибка экранирования shell-переменных в Kotlin-строке ProjectAndroidBuild.kt. Исправлена до передачи интегратору. Следом — локальный APK и экспорт.
+
+### Проверка APK из проекта и Actions
+
+Изменены ProjectApkArtifact.kt, DeveloperWorkspace.kt, DeveloperTools.kt и DeveloperTaskProgress.kt. inspect_apk читает локальный APK по открытому дескриптору и проверяет его путь до копирования. Для локального снимка и скачанного артефакта проверяются наличие манифеста, размеры, уникальность имён и CRC каждой ZIP-записи с пределом распаковки. SHA-256 относится к байтам файла. Подпись и возможность установки этой проверкой не подтверждаются. Следующий шаг — экспорт того же хеша в «Загрузки» с согласия владельца. Тестовые APK не запускались.

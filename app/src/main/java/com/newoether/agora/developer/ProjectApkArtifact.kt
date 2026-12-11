@@ -43,6 +43,35 @@ internal object ProjectApkArtifact {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
+    /** Check every uncompressed entry, including the manifest, with bounded memory and expansion. */
+    fun verifyApk(file: File) {
+        require(file.length() in 1..MAX_APK_BYTES) { "Invalid APK size" }
+        ZipFile(file).use { apk ->
+            require(apk.size() in 1..32768) { "Invalid APK entry count" }
+            require((apk.getEntry("AndroidManifest.xml")?.size ?: 0) > 0) { "Missing or empty APK manifest" }
+            val names = HashSet<String>()
+            var remaining = 1024L * 1024 * 1024
+            val buffer = ByteArray(32 * 1024)
+            for (entry in apk.entries()) {
+                require(names.add(entry.name) && entry.size in 0..remaining) { "Duplicate or oversized APK entry" }
+                remaining -= entry.size
+                var count = 0L
+                val crc = CRC32()
+                apk.getInputStream(entry).use { stream ->
+                    while (true) {
+                        if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                        val size = stream.read(buffer)
+                        if (size < 0) break
+                        count += size
+                        require(count <= entry.size) { "Invalid uncompressed size" }
+                        crc.update(buffer, 0, size)
+                    }
+                }
+                check(count == entry.size && crc.value == entry.crc) { "APK entry checksum mismatch" }
+            }
+        }
+    }
+
     fun extract(archive: File, output: File) {
         require(archive.length() in 1..MAX_ARCHIVE_BYTES)
         require(output.parentFile.isDirectory && !Files.isSymbolicLink(output.parentFile.toPath()))
@@ -66,9 +95,7 @@ internal object ProjectApkArtifact {
                 }
                 check(size == apk.size && crc.value == apk.crc) { "APK archive checksum mismatch" }
             }
-            ZipFile(temp).use { apk ->
-                check(apk.getEntry("AndroidManifest.xml")?.isDirectory == false) { "Missing APK manifest" }
-            }
+            verifyApk(temp)
             Files.move(temp.toPath(), output.toPath(), ATOMIC_MOVE, REPLACE_EXISTING)
         } finally { temp.delete() }
     }
