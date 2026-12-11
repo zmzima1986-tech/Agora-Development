@@ -133,7 +133,8 @@ internal fun githubAppRequest(path: String, bearer: String? = null, body: JSONOb
 
 internal fun completeGitHubAppManifest(code: String): GitHubLocalApp {
     require(code.matches(Regex("[A-Za-z0-9_-]{16,256}"))) { "Invalid GitHub registration code" }
-    val response = githubAppRequest("/app-manifests/$code/conversions", body = JSONObject())
+    val response = try { githubAppRequest("/app-manifests/$code/conversions", body = JSONObject()) }
+        catch (_: Exception) { throw GitHubRegistrationFailure("exchange") }
     // The conversion also returns a client secret and webhook secret. We do not retain them.
     val row = runCatching { JSONObject(response) }.getOrElse { error("Invalid GitHub App registration response") }
     val app = runCatching {

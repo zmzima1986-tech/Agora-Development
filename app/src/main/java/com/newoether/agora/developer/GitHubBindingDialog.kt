@@ -109,6 +109,7 @@ internal fun GitHubBindingDialog(git: ProjectGitHub, onClose: () -> Unit, onSave
                                 }
                                 appUrl = registered.installUrl
                             } catch (e: CancellationException) { throw e }
+                            catch (e: GitHubRegistrationFailure) { error = "$failure (GitHub: ${e.stage})" }
                             catch (_: Exception) { error = failure }
                             finally { signingIn = false }
                         }
@@ -150,7 +151,7 @@ internal fun GitHubBindingDialog(git: ProjectGitHub, onClose: () -> Unit, onSave
             if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
         }
     }, confirmButton = {
-        val ready = if (manual) repo.isNotBlank() && token.isNotBlank() else selected != null
+        val ready = if (manual) repo.isNotBlank() && token.isNotBlank() else selected != null && selected in options
         TextButton(enabled = initialized && !busy && !signingIn && ready, onClick = {
             busy = true
             val legacy = manual

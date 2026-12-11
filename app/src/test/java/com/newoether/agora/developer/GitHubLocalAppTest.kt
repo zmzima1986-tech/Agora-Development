@@ -26,6 +26,9 @@ class GitHubLocalAppTest {
         val path = "/agora/nonce/complete"
         val valid = "$path?code=$code&state=state"
         assertEquals(code, githubManifestCallbackCode(valid, path, "state"))
+        assertEquals(code, githubManifestCallbackCode("$path?code=$code", path, "state"))
+        assertNull(githubManifestCallbackCode("/other?code=$code", path, "state"))
+        assertNull(githubManifestCallbackCode("$path?code=$code&state=", path, "state"))
         for (invalid in listOf(valid.replace("state=state", "state=other"), "$valid&state=state",
             "https://evil.example$valid", "//evil.example$valid", "/other?code=$code&state=state",
             valid.replace(code, "short"), "$valid#fragment")) {

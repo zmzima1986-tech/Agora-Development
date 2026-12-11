@@ -34,9 +34,14 @@ internal fun githubManifestCallbackCode(target: String, path: String, state: Str
     }
     if (pairs.map { it.first }.toSet().size != pairs.size) return@runCatching null
     val params = pairs.toMap()
-    if (params["state"] != state) return@runCatching null
+    // The callback path itself contains an independent unpredictable, one-use nonce.
+    // GitHub documents state, but intermediaries may omit it. Reject any conflicting state.
+    // Missing state is accepted only for the exact secret callback path of this registration.
+    if (params.containsKey("state") && params["state"] != state) return@runCatching null
     params["code"]?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{16,256}")) }
 }.getOrNull()
+
+internal class GitHubRegistrationFailure(val stage: String) : IllegalStateException("GitHub registration: $stage")
 
 private fun html(value: String) = value.replace("&", "&amp;").replace("<", "&lt;")
     .replace(">", "&gt;").replace("\"", "&quot;")
@@ -52,9 +57,10 @@ internal class GitHubAppRegistration : AutoCloseable {
     private val scriptNonce = UUID.randomUUID().toString()
     private val host = "127.0.0.1:${server.localPort}"
     val startUrl = "http://$host$route"
-    private val callback = "$route/complete"
+    private val callback = "$route/complete/" + UUID.randomUUID()
     private val manifest = githubAppManifest("http://$host$callback", "Agora Developer " + state.take(8))
     private val deadline = System.nanoTime() + 600_000_000_000L
+    private var submitted = false
 
     suspend fun complete(store: GitHubLocalAppStore): GitHubLocalApp = runInterruptible(Dispatchers.IO) {
         while (!server.isClosed && System.nanoTime() < deadline) {
@@ -71,17 +77,20 @@ internal class GitHubAppRegistration : AutoCloseable {
                             <button type="submit">Continue to GitHub</button></form>
                             <script nonce="$scriptNonce">document.getElementById('register').submit()</script>""".trimIndent()
                         reply(it, "200 OK", page)
+                        submitted = true
                     }
-                    target != null -> {
-                        val code = githubManifestCallbackCode(target, callback, state)
+                    target != null && target.substringBefore('?') == callback -> {
+                        val code = if (submitted) githubManifestCallbackCode(target, callback, state) else null
                         if (code == null) {
-                            reply(it, "404 Not Found", "Invalid request")
+                            runCatching { reply(it, "400 Bad Request", "GitHub callback rejected. Return to Agora and restart connection.") }
+                            throw GitHubRegistrationFailure("callback")
                         } else {
                             val registered = try {
                                 completeGitHubAppManifest(code).also(store::save)
                             } catch (e: Exception) {
                                 runCatching { reply(it, "400 Bad Request", "GitHub registration failed. Return to Agora.") }
-                                throw e
+                                if (e is GitHubRegistrationFailure) throw e
+                                throw GitHubRegistrationFailure("exchange")
                             }
                             // The user explicitly tapped sign-in; GitHub now asks which repository to install on.
                             // No code, token or private key is in the redirect.
@@ -89,24 +98,34 @@ internal class GitHubAppRegistration : AutoCloseable {
                             return@runInterruptible registered
                         }
                     }
-                    else -> runCatching { reply(it, "400 Bad Request", "Invalid request") }.let { Unit }
+                    else -> runCatching { reply(it, "404 Not Found", "Not a GitHub registration callback") }.let { Unit }
                 }
             }
         }
-        error("GitHub registration expired")
+        throw GitHubRegistrationFailure("timeout")
     }
 
     private fun requestTarget(socket: Socket): String {
         val input = socket.getInputStream()
-        val line = readLine(input)
+        val limit = System.nanoTime() + 5_000_000_000L
+        val line = readLine(input, 8192, limit)
         val parts = line.split(' ')
         require(parts.size == 3 && parts[0] == "GET" && parts[2] in setOf("HTTP/1.0", "HTTP/1.1"))
         var seenHost = false
-        for (i in 0..50) {
-            val header = readLine(input)
+        var headerBytes = 0
+        for (i in 0 until 128) {
+            val header = readLine(input, 16384, limit)
+            headerBytes += header.length + 2
+            require(headerBytes <= 65536)
             if (header.isEmpty()) {
                 require(seenHost)
-                return parts[1]
+                val target = parts[1]
+                if (target.startsWith("/") && !target.startsWith("//")) return target
+                // Some browser/proxy combinations send an absolute-form request target.
+                val uri = URI(target)
+                require(uri.scheme == "http" && uri.host == "127.0.0.1" &&
+                    uri.port == server.localPort && uri.rawUserInfo == null && uri.rawFragment == null)
+                return uri.rawPath + (uri.rawQuery?.let { "?$it" } ?: "")
             }
             if (header.substringBefore(':').equals("Host", true)) {
                 require(!seenHost && header.substringAfter(':').trim() == host)
@@ -116,13 +135,15 @@ internal class GitHubAppRegistration : AutoCloseable {
         error("Too many request headers")
     }
 
-    private fun readLine(input: InputStream): String {
+    private fun readLine(input: InputStream, max: Int, limit: Long): String {
         val result = StringBuilder()
-        while (result.length < 4096) {
+        while (result.length < max) {
+            require(System.nanoTime() < limit)
             val n = input.read()
             require(n >= 0)
             if (n == 10) return result.toString().removeSuffix("\r")
-            require(n in 1..127)
+            // HTTP field values may contain obs-text (0x80..0xff), e.g. browser cookies.
+            require(n == 9 || n == 13 || n in 32..255 && n != 127)
             result.append(n.toChar())
         }
         error("Request line exceeds limit")

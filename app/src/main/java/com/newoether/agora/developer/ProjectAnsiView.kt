@@ -76,8 +76,8 @@ internal fun ProjectAnsiView(project: String, job: String, manager: SandboxManag
                         row.forEachIndexed { x, cell ->
                             if (!cell.continuation) {
                                 val s = cell.style
-                                var foreground = s.foreground?.let(::Color) ?: Color(0xffd5dde5)
-                                var background = s.background?.let(::Color) ?: Color(0xff11151b)
+                                var foreground = s.foreground?.let { Color(it) } ?: Color(0xffd5dde5)
+                                var background = s.background?.let { Color(it) } ?: Color(0xff11151b)
                                 if (s.inverse != (output.cursor && output.row == y &&
                                         (output.column == x || output.column == x + 1 && row.getOrNull(x + 1)?.continuation == true))) {
                                     val old = foreground; foreground = background; background = old
