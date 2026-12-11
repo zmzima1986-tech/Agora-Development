@@ -102,6 +102,15 @@ interface SandboxManager {
         projectId: String, command: String, timeoutMs: Int, onOutput: ((String) -> Unit)? = null,
     ): SandboxResult = throw UnsupportedOperationException("Linux is unavailable in this build")
 
+    suspend fun startProjectJob(project: String, command: String, timeoutMs: Int, agent: Boolean, pty: Boolean = false): String =
+        throw UnsupportedOperationException("Project terminal requires F-Droid Linux")
+    suspend fun projectJobs(project: String, offset: Int, limit: Int): String =
+        throw UnsupportedOperationException("Project terminal requires F-Droid Linux")
+    suspend fun projectJob(project: String, job: String): String =
+        throw UnsupportedOperationException("Project terminal requires F-Droid Linux")
+    suspend fun stopProjectJob(project: String, job: String, agent: Boolean): String =
+        throw UnsupportedOperationException("Project terminal requires F-Droid Linux")
+
     /** Admit a retained shell job; its runtime limit is independent of any client's wait budget. */
     suspend fun startJob(command: String, workdir: String, timeoutMs: Int, description: String): String =
         throw UnsupportedOperationException("Durable shell jobs are unavailable in this flavor")

@@ -85,6 +85,15 @@ class ProotSandboxManager internal constructor(
                 check(prepareAvailability()) { lastError ?: "Sandbox not installed" }
                 runner().builder(command, workdir)
             },
+            projectRunner = { run, started, output ->
+                check(prepareAvailability()) { "Install Linux in the F-Droid sandbox settings" }
+                val workspace = com.newoether.agora.developer.DeveloperWorkspace(context.noBackupFilesDir, run.project)
+                workspace.whileGitWrites {
+                    check(!run.pty) { "PTY is unavailable" }
+                    val builder = runner().builder(run.command, homeMountPath, workspace.linuxDirectory())
+                    SandboxProcessRunner.execute(builder, run.timeoutMs, started, output)
+                }
+            },
             recoverProcess = { identity -> runner().interruptOrphan(identity) },
         )
     }
@@ -446,6 +455,17 @@ class ProotSandboxManager internal constructor(
             SandboxProcessRunner.execute(runner().builder(command, homeMountPath, root), timeoutMs, onOutput = onOutput)
         }
     }
+
+    override suspend fun startProjectJob(project: String, command: String, timeoutMs: Int, agent: Boolean, pty: Boolean) =
+        withContext(Dispatchers.IO) {
+            require(com.newoether.agora.developer.isDeveloperProject(project))
+            check(isAvailableSync()) { "Install Linux in the F-Droid sandbox settings" }
+            check(!pty) { "Interactive PTY is unavailable" }
+            shellJobs.start(command, homeMountPath, timeoutMs, "", project, agent, pty)
+        }
+    override suspend fun projectJobs(project: String, offset: Int, limit: Int) = shellJobs.list(offset, limit, project)
+    override suspend fun projectJob(project: String, job: String) = shellJobs.get(job, project)
+    override suspend fun stopProjectJob(project: String, job: String, agent: Boolean) = shellJobs.stop(job, project, agent)
 
     override suspend fun startJob(command: String, workdir: String, timeoutMs: Int, description: String): String {
         check(isAvailableSync()) { "Sandbox not installed" }
