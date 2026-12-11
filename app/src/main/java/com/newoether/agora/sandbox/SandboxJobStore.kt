@@ -217,6 +217,26 @@ internal class SandboxJobStore(
         }
     }
 
+    suspend fun readProjectOutput(project: String, jobId: String, offset: Long, limit: Int): String =
+        withContext(Dispatchers.IO) {
+            initialize()
+            synchronized(lock) {
+                val entry = find(jobId, project)
+                val ring = entry.output
+                if (ring != null) projectOutputPage(ring.totalBytes, ring.retainedBytes, offset, limit, ring::slice)
+                else {
+                    val file = outputFile(entry.record)
+                    require(file.isFile && file.length() <= SHELL_COMMAND_OUTPUT_MAX_BYTES)
+                    projectOutputPage(entry.record.outputBytes, file.length().toInt(), offset, limit) { start, count ->
+                        java.io.RandomAccessFile(file, "r").use { reader ->
+                            reader.seek(start.toLong())
+                            ByteArray(count).also { reader.readFully(it) }
+                        }
+                    }
+                }
+            }
+        }
+
     suspend fun stop(jobId: String, project: String? = null, agent: Boolean = false): String = withContext(Dispatchers.IO) {
         initialize()
         val entry = synchronized(lock) { find(jobId, project).also { require(!agent || it.record.agent) { "Job belongs to the user" } } }
@@ -413,11 +433,20 @@ internal class SandboxJobOutput(initial: String = "", total: Long = 0) {
         size += incoming.size
     }
 
+    val retainedBytes: Int get() = size
+
+    fun slice(offset: Int, count: Int): ByteArray {
+        require(offset >= 0 && count in 0..size && offset <= size - count)
+        val index = (start + offset) % bytes.size
+        val first = minOf(count, bytes.size - index)
+        return ByteArray(count).also { result ->
+            bytes.copyInto(result, 0, index, index + first)
+            bytes.copyInto(result, first, 0, count - first)
+        }
+    }
+
     private fun textBytes(): ByteArray {
-        val result = ByteArray(size)
-        val first = minOf(size, bytes.size - start)
-        bytes.copyInto(result, 0, start, start + first)
-        bytes.copyInto(result, first, 0, size - first)
+        val result = slice(0, size)
         var skip = 0
         while (skip < result.size && result[skip].toInt() and 0xc0 == 0x80) skip++
         return if (skip == 0) result else result.copyOfRange(skip, result.size)

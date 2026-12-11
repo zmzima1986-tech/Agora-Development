@@ -465,6 +465,8 @@ class ProotSandboxManager internal constructor(
         }
     override suspend fun projectJobs(project: String, offset: Int, limit: Int) = shellJobs.list(offset, limit, project)
     override suspend fun projectJob(project: String, job: String) = shellJobs.get(job, project)
+    override suspend fun projectJobOutput(project: String, job: String, offset: Long, limit: Int) =
+        shellJobs.readProjectOutput(project, job, offset, limit)
     override suspend fun stopProjectJob(project: String, job: String, agent: Boolean) = shellJobs.stop(job, project, agent)
 
     override suspend fun startJob(command: String, workdir: String, timeoutMs: Int, description: String): String {
