@@ -48,7 +48,8 @@ internal object ProjectApkArtifact {
         require(file.length() in 1..MAX_APK_BYTES) { "Invalid APK size" }
         ZipFile(file).use { apk ->
             require(apk.size() in 1..32768) { "Invalid APK entry count" }
-            require((apk.getEntry("AndroidManifest.xml")?.size ?: 0) > 0) { "Missing or empty APK manifest" }
+            val manifest = apk.getEntry("AndroidManifest.xml")
+            require(manifest != null && !manifest.isDirectory && manifest.size > 0) { "Missing or empty APK manifest" }
             val names = HashSet<String>()
             var remaining = 1024L * 1024 * 1024
             val buffer = ByteArray(32 * 1024)

@@ -146,10 +146,10 @@ internal class DeveloperTools(
         val workspace = DeveloperWorkspace(base, id)
         val args = Json.parseToJsonElement(arguments).jsonObject
         val path = args["path"]?.jsonPrimitive?.content.orEmpty()
-        val android = if (name == "project_android") args.getValue("action").jsonPrimitive.content else null
+        val androidAction = if (name == "project_android") args.getValue("action").jsonPrimitive.content else null
         val directory = args["directory"]?.jsonPrimitive?.content.orEmpty()
-        if (android != null && directory.isNotEmpty()) ProjectAndroidBuild.validateDirectory(directory)
-        if (android == "create_project") {
+        if (androidAction != null && directory.isNotEmpty()) ProjectAndroidBuild.validateDirectory(directory)
+        if (androidAction == "create_project") {
             val resources = requireNotNull(assets) { "Gradle wrapper assets unavailable" }
             val appId = args.getValue("application_id").jsonPrimitive.content
             ProjectAndroidStarter.validateId(appId)
@@ -171,7 +171,7 @@ internal class DeveloperTools(
                 }.toString()
             }
         }
-        if (android == "prepare_workflow") {
+        if (androidAction == "prepare_workflow") {
             val client = ProjectGitHub(base, id)
             val binding = requireNotNull(client.permissionBinding()) { "Connect the destination repository first" }
             val repo = org.json.JSONObject(client.perform("repository"))
@@ -195,7 +195,7 @@ internal class DeveloperTools(
                 }.toString()
             }
         }
-        if (android == "inspect_apk") return runInterruptible(Dispatchers.IO) {
+        if (androidAction == "inspect_apk") return runInterruptible(Dispatchers.IO) {
             val snapshot = File.createTempFile("inspect-apk-", ".tmp", base)
             try {
                 workspace.copyApk(path, snapshot)
@@ -209,7 +209,7 @@ internal class DeveloperTools(
                 }.toString()
             } finally { snapshot.delete() }
         }
-        if (android == "export_apk") {
+        if (androidAction == "export_apk") {
             val resolver = requireNotNull(downloads) { "Android Downloads unavailable" }
             require(android.os.Build.VERSION.SDK_INT >= 29) { "Export to Downloads requires Android 10+" }
             val sha = args.getValue("sha256").jsonPrimitive.content
@@ -238,20 +238,20 @@ internal class DeveloperTools(
                 } finally { snapshot.delete() }
             }
         }
-        if (android != null) require(android in setOf("environment", "assemble")) { "Unknown Android action" }
-        if (name == "project_terminal" || android == "assemble") {
+        if (androidAction != null) require(androidAction in setOf("environment", "assemble")) { "Unknown Android action" }
+        if (name == "project_terminal" || androidAction == "assemble") {
             val manager = requireNotNull(sandbox) { "F-Droid Linux required" }
-            val action = if (android == "assemble") "start" else args.getValue("action").jsonPrimitive.content
+            val action = if (androidAction == "assemble") "start" else args.getValue("action").jsonPrimitive.content
             val cursor = args["offset"]?.let { it.jsonPrimitive.content.toLong() } ?: 0L
             fun job() = args.getValue("job").jsonPrimitive.content
             return when (action) {
                 "start" -> {
                     check(manager.isAvailableSync()) { "Install F-Droid Linux first" }
-                    val command = if (android == "assemble") ProjectAndroidBuild.inDirectory(directory, ProjectAndroidBuild.assemble(
+                    val command = if (androidAction == "assemble") ProjectAndroidBuild.inDirectory(directory, ProjectAndroidBuild.assemble(
                         args.getValue("task").jsonPrimitive.content, args["source_sha"]?.jsonPrimitive?.content))
                         else args.getValue("command").jsonPrimitive.content
                     val timeout = args["timeout_ms"]?.let { it.jsonPrimitive.content.toInt() }
-                        ?: if (android == "assemble") 1_800_000 else 600_000
+                        ?: if (androidAction == "assemble") 1_800_000 else 600_000
                     com.newoether.agora.sandbox.validateTerminalRequest(command, timeout)
                     val guard = localGuard(id, ProjectPermissionAction.SHELL)
                     if (guard == null) check(approveCommand(id, "Linux · ${timeout} ms\n$command")) { "User declined the command" }
@@ -492,8 +492,8 @@ internal class DeveloperTools(
                 installed?.let { put("version", it.version) }
             }.toString()
         }
-        if (name == "project_shell" || android == "environment") {
-            val command = if (android == "environment") ProjectAndroidBuild.inDirectory(directory, ProjectAndroidBuild.environment) else args.getValue("command").jsonPrimitive.content
+        if (name == "project_shell" || androidAction == "environment") {
+            val command = if (androidAction == "environment") ProjectAndroidBuild.inDirectory(directory, ProjectAndroidBuild.environment) else args.getValue("command").jsonPrimitive.content
             val timeout = args["timeout_ms"]?.let { requireNotNull(it.jsonPrimitive.intOrNull) } ?: 30_000
             validateProjectShell(command, timeout)
             val manager = requireNotNull(sandbox) { "Linux requires the F-Droid build and an installed sandbox." }
