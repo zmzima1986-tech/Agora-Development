@@ -1,0 +1,73 @@
+name: Import verified Developer checkpoint
+
+on:
+  push:
+    branches: ['developer/stage1']
+    paths: ['Agora-Developer-Stage1-Patch.zip']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: developer-stage1-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    if: github.repository == 'zmzima1986-tech/Agora-Development'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: developer/stage1
+      - name: Verify and apply checkpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          base=0e81af033e130d2bdd3e35d9ac829aa02a008a5f
+          git merge-base --is-ancestor "$base" HEAD
+          patch=Agora-Developer-Stage1-Patch.zip
+          echo "7a8e979b371cf3565c87ccb69e032527c863321b374e22c78de6804a5c58f81f  $patch" | sha256sum -c -
+          python3 - <<'PY'
+          import pathlib, stat, subprocess, zipfile
+          root = pathlib.Path.cwd().resolve()
+          archive = root / 'Agora-Developer-Stage1-Patch.zip'
+          base = '0e81af033e130d2bdd3e35d9ac829aa02a008a5f'
+          allowed_changes = {archive.name, '.github/workflows/import-developer-stage1.yml'}
+          changes = subprocess.check_output(['git', 'diff', '--name-only', base, 'HEAD'], text=True).splitlines()
+          if set(changes) - allowed_changes:
+              raise SystemExit('Unexpected changes on the import branch')
+          with zipfile.ZipFile(archive) as z:
+              infos = z.infolist()
+              if len(infos) != 60 or z.testzip() is not None:
+                  raise SystemExit('Invalid checkpoint archive')
+              seen = set()
+              for info in infos:
+                  path = pathlib.PurePosixPath(info.filename)
+                  mode = (info.external_attr >> 16) & 0xFFFF
+                  if path.is_absolute() or '..' in path.parts or '\\' in info.filename or info.is_dir() or stat.S_ISLNK(mode) or info.filename in seen:
+                      raise SystemExit('Unsafe archive entry')
+                  seen.add(info.filename)
+                  if info.filename == '.github/workflows/build.yml':
+                      continue
+                  if not (info.filename.startswith(('app/', 'development/')) or info.filename in {'.gitignore', 'DEVELOPMENT_STATUS.md'}):
+                      raise SystemExit('Unexpected archive entry')
+                  dest = root.joinpath(*path.parts)
+                  if not dest.resolve().is_relative_to(root) or dest.is_symlink() or any(p.is_symlink() for p in dest.parents if p != root):
+                      raise SystemExit('Unsafe destination')
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  dest.write_bytes(z.read(info))
+              if '.github/workflows/build.yml' not in seen:
+                  raise SystemExit('Build workflow missing from checkpoint')
+          PY
+          git rm -- "$patch"
+          git add -- app development .gitignore DEVELOPMENT_STATUS.md
+          git diff --cached --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Import verified Agora Developer stage 1 source checkpoint"
+          git push origin HEAD:refs/heads/developer/stage1
+          echo "Imported source checkpoint. Build workflow must be updated separately." >> "$GITHUB_STEP_SUMMARY"
