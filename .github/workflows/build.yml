@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [master]
+    branches: [master, "developer/**"]
   pull_request:
     branches: [master]
   workflow_dispatch:
@@ -87,8 +87,27 @@ jobs:
         with:
           packages: "platform-tools ndk;28.2.13676358"
 
+      - name: Restore Developer signing identity
+        if: github.repository == 'zmzima1986-tech/Agora-Development' && github.event_name != 'pull_request'
+        env:
+          STORE_B64: ${{ secrets.AGORA_DEV_STORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.AGORA_DEV_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [[ -z "$STORE_B64" || -z "$STORE_PASSWORD" ]]; then
+            echo "::error::Configure AGORA_DEV_STORE_B64 and AGORA_DEV_STORE_PASSWORD in repository Actions Secrets."
+            exit 1
+          fi
+          printf '%s' "$STORE_B64" | base64 -d > "$RUNNER_TEMP/agora-developer.p12"
+          actual=$(keytool -exportcert -alias agora-developer -keystore "$RUNNER_TEMP/agora-developer.p12" -storepass:env STORE_PASSWORD | sha256sum | cut -d' ' -f1)
+          if [[ "$actual" != b0a932cd518d382663842b71bd0990b0eebdb1f258d548e6f2862e45909195a2 ]]; then
+            echo "::error::Developer signing certificate does not match the recorded identity."
+            exit 1
+          fi
+
       - name: Restore signing key
-        if: ${{ env.KEYSTORE_BASE64 != '' }}
+        if: ${{ github.repository != 'zmzima1986-tech/Agora-Development' && env.KEYSTORE_BASE64 != '' }}
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -123,9 +142,24 @@ jobs:
           ./build-proot.sh
 
       - name: Build F-Droid Release APK
+        env:
+          ORG_GRADLE_PROJECT_agoraDevelopmentInstall: ${{ github.repository == 'zmzima1986-tech/Agora-Development' && github.event_name != 'pull_request' }}
+          AGORA_DEV_SIGNING_STORE: ${{ runner.temp }}/agora-developer.p12
+          AGORA_DEV_SIGNING_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.AGORA_DEV_STORE_PASSWORD || '' }}
         run: |
           chmod +x ./gradlew
           ./gradlew assembleFdroidRelease
+
+      - name: Verify Developer APK signature
+        if: github.repository == 'zmzima1986-tech/Agora-Development' && github.event_name != 'pull_request'
+        run: |
+          set -euo pipefail
+          apk_path=$(find app/build/outputs/apk/fdroid/release -name '*.apk' -print -quit)
+          test -n "$apk_path"
+          apksigner=$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -n "$apksigner"
+          "$apksigner" verify --print-certs "$apk_path" > "$RUNNER_TEMP/agora-signature.txt"
+          grep -Fxq 'Signer #1 certificate SHA-256 digest: b0a932cd518d382663842b71bd0990b0eebdb1f258d548e6f2862e45909195a2' "$RUNNER_TEMP/agora-signature.txt"
 
       - name: Verify PRoot runtime packaging
         run: |
@@ -143,6 +177,7 @@ jobs:
           done
 
       - name: Upload APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: agora-fdroid-release
