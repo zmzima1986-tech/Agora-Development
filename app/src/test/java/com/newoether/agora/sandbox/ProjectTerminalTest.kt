@@ -103,7 +103,7 @@ class ProjectTerminalTest {
         val second = page(bytes.size.toLong(), 1, 4)
         assertEquals("🙂", second.value("text"))
         assertEquals("5", second.value("next_offset"))
-        val inside = page(bytes.size.toLong(), 2, 4)
+        val inside = page(bytes.size.toLong(), 2, 7)
         assertEquals("汉z", inside.value("text"))
         assertEquals("3", inside.value("dropped_bytes"))
         val evicted = page(bytes.size.toLong() + 100, 0, 4)
