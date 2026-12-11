@@ -42,8 +42,8 @@ android {
         }
         minSdk = 26
         targetSdk = 36
-        versionCode = if (developerInstall) 43 else 37
-        versionName = if (developerInstall) "2.3.4-dev.6" else "2.3.4"
+        versionCode = if (developerInstall) 44 else 37
+        versionName = if (developerInstall) "2.3.4-dev.7" else "2.3.4"
         manifestPlaceholders["agoraAppLabel"] = if (developerInstall) "Agora Developer" else "@string/app_name"
 
 
@@ -153,6 +153,18 @@ android {
         }
     }
 }
+
+// Package the same Gradle wrapper as the host project for offline creation of Android sources.
+val wrapperAssetDir = layout.buildDirectory.dir("generated/agoraDeveloperWrapper")
+val prepareDeveloperWrapper = tasks.register<Sync>("prepareDeveloperWrapper") {
+    from(rootProject.layout.projectDirectory) {
+        include("gradlew", "gradle/wrapper/gradle-wrapper.jar", "gradle/wrapper/gradle-wrapper.properties")
+        into("developer-wrapper")
+    }
+    into(wrapperAssetDir)
+}
+android.sourceSets.named("main") { assets.srcDir(prepareDeveloperWrapper) }
+tasks.named("preBuild") { dependsOn(prepareDeveloperWrapper) }
 
 // Proot binaries (libproot_exec.so, libproot_loader.so, libtalloc.so) are
 // built via GNUmakefile (see .build-proot/) and placed directly in jniLibs.

@@ -162,7 +162,15 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
                 }
                 JSONObject().put("runs", result).toString()
             }
-            "branches", "workflows", "runs", "run", "jobs", "artifacts", "logs", "remote_read" ->
+            "run" -> {
+                val row = api.inspect(repo, action, options)
+                if (options.branch.isNotBlank() && options.sha.isNotBlank()) {
+                    ProjectBuildSelection(base, id).save(actual, row.getLong("id"), options.branch,
+                        options.sha, row.getLong("workflow_id"))
+                }
+                row.toString()
+            }
+            "branches", "workflows", "runs", "jobs", "artifacts", "logs", "remote_read" ->
                 api.inspect(repo, action, options).toString()
             "push" -> {
                 require(expectedId == actual && actual != archiveId && !repo.equals("zmzima1986-tech/Agora-Backup", true))
@@ -232,7 +240,16 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
                 val accepted = request(repo, "/actions/workflows/$workflow/dispatches", token, JSONObject().put("ref", ref))
                 JSONObject().put("accepted", true).put("branch", ref).put("requested_sha", sha)
                     .put("workflow", workflow).put("status", "requested").apply {
-                    if (accepted.has("workflow_run_id")) put("run_id", accepted.getLong("workflow_run_id"))
+                    val run = accepted.optLong("workflow_run_id")
+                    if (run > 0) {
+                        put("run_id", run)
+                        // The remote side effect is already accepted. Preserve its receipt on local storage errors.
+                        val saved = try {
+                            ProjectBuildSelection(base, id).save(actual, run, ref, sha, options.workflowId)
+                            true
+                        } catch (_: Exception) { false }
+                        put("panel_saved", saved)
+                    } else put("reconciliation_required", true)
                 }.toString()
             }
             else -> error("Unknown GitHub operation")
@@ -256,6 +273,9 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
             c.setRequestProperty("Accept", "application/vnd.github+json")
             c.setRequestProperty("Authorization", "Bearer $token")
             c.setRequestProperty("User-Agent", "Agora-Developer")
+            if (body != null && suffix.endsWith("/dispatches")) {
+                c.setRequestProperty("X-GitHub-Api-Version", "2026-03-10")
+            }
             if (body != null) {
                 c.requestMethod = "POST"
                 c.doOutput = true

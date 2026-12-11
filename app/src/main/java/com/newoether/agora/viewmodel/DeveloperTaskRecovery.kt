@@ -63,10 +63,32 @@ internal class DeveloperTaskRecovery(
                     if (stopping && registry.get(project)?.controlsRun(changed.run) == true) stop(project)
                     report(if (stopping) "Задача остановлена" else "Пауза сохранена. Начатый вызов может завершиться.")
                 }
+                "сверено" -> {
+                    require(action == "сверено ${point.task}") { "После ручной проверки укажите: /задача сверено ${point.task}" }
+                    check(point.phase == "review" && point.inFlight && point.dispatchJournalVersion == 1) {
+                        "Нет незавершённой операции с журналом допуска"
+                    }
+                    check(!registry.getOrCreate(project).generating.value && conversations.getLiveRun(project) == null)
+                    check(visibleTip(project) == point.visible) { "Откройте ветку этой задачи" }
+                    val priorRun = conversations.getRun(point.run)
+                    check(priorRun != null && priorRun.conversationId == project && priorRun.status.isTerminal &&
+                        priorRun.stopRequestedAt == null && priorRun.endReason != RunEndReason.USER_STOPPED)
+                    val staged = point.stagedResult?.let { conversations.getMessage(it) }
+                    journal.change { latest ->
+                        check(latest == point) { "Задача изменилась" }
+                        if (staged != null) {
+                            check(staged.runId == point.run && staged.conversationId == project && staged.id == point.stagedResult)
+                            point.commitRound(staged.id).copy(phase = "paused", reason = "Восстановлен записанный результат")
+                        } else point.copy(phase = "paused", inFlight = false, stagedResult = null,
+                            effects = (point.effects + point.pendingKeys).distinct(), pendingKeys = emptyList(),
+                            reason = "Владелец сверил состояние. Повтор допущенных изменений заблокирован.")
+                    }
+                    report("Сверка сохранена. Для продолжения: /задача продолжить")
+                }
                 "продолжить" -> check(resume(project, manual = true)) {
                     "Продолжение недоступно. Проверьте статус задачи и дождитесь завершения текущего вызова."
                 }
-                else -> error("Команды: /задача статус, пауза, продолжить, стоп")
+                else -> error("Команды: /задача статус, список, пауза, продолжить, стоп, сверено <ID>")
             }
             return SendAcceptance.Control(point.visible, project)
         } catch (e: CancellationException) { throw e }
@@ -84,7 +106,9 @@ internal class DeveloperTaskRecovery(
         require(isDeveloperProject(project))
         val journal = DeveloperTaskJournal(base, project)
         var point = journal.snapshot() ?: return false
-        if (point.phase in setOf("done", "stopped") || !manual && point.phase in setOf("paused", "review")) return false
+        if (point.phase in setOf("done", "stopped") || !manual && point.phase == "paused") return false
+        val onlyObservations = point.inFlight && point.dispatchJournalVersion == 1 && point.pendingKeys.isEmpty()
+        if (!manual && point.phase == "review" && !onlyObservations) return false
         val state = registry.getOrCreate(project)
         if (state.generating.value || state.stopping.value || conversations.getLiveRun(project) != null) return false
         val run = conversations.getRun(point.run) ?: return false
@@ -129,7 +153,12 @@ internal class DeveloperTaskRecovery(
                 check(it == prior)
                 if (staged != null && staged.runId == prior.run && staged.conversationId == project && staged.id == prior.stagedResult)
                     prior.commitRound(staged.id)
-                else prior.copy(phase = "review", reason = "Исход вызова неизвестен. Проверьте проект; повтор отключён.")
+                else if (onlyObservations && run.endReason == RunEndReason.PROCESS_RECOVERED)
+                    prior.copy(phase = if (prior.phase == "paused") "paused" else "active",
+                        inFlight = false, stagedResult = null, reason = "")
+                else prior.copy(phase = "review", reason = if (prior.dispatchJournalVersion == 1)
+                    "Проверьте фактический результат операции, затем /задача сверено ${prior.task}. Повтор отключён."
+                    else "Исход операции старого журнала неизвестен. Проверьте проект и начните новую задачу.")
             }
             if (point.inFlight) { report(point.reason); return false }
             if (!manual && point.phase != "active") return false

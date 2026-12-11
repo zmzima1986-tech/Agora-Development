@@ -547,10 +547,22 @@ class ProotSandboxManager internal constructor(
         mutationMutex.withLock { if (prepareAvailability()) readPackages() else emptyList() }
     }
 
-    override suspend fun apkInstall(packageName: String, onProgress: (String) -> Unit): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun apkInstall(packageName: String, onProgress: (String) -> Unit): Boolean =
+        installUnderLock(packageName, {}, onProgress)
+
+    override suspend fun installProjectPackage(packageName: String, expected: SandboxDistribution,
+        authorize: () -> Unit, onProgress: (String) -> Unit): Boolean =
+        installUnderLock(packageName, {
+            check(_distribution.value == expected) { "Linux distribution changed" }
+            authorize()
+        }, onProgress)
+
+    private suspend fun installUnderLock(packageName: String, authorize: () -> Unit,
+        onProgress: (String) -> Unit): Boolean = withContext(Dispatchers.IO) {
         shellJobs.recover()
         mutationMutex.withLock {
             if (!prepareAvailability()) return@withLock false
+            authorize()
             if (_distribution.value.usesApt) aptPackages().let {
                 it.install(packageName, onProgress).also { _ -> lastError = it.lastError }
             } else alpinePackages().let {

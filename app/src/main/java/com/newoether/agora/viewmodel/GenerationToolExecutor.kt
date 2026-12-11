@@ -134,13 +134,14 @@ internal class GenerationToolExecutor private constructor(
         enabledProviders(context).flatMap { it.definitions(context) }
 
     override fun minimalDefinitions(context: GenerationContext): List<ToolDefinition> =
-        enabledProviders(context).flatMap { provider ->
-            when (provider) {
-                is ShellToolProvider -> provider.minimalDefinitions(context)
-                is DeveloperTools -> provider.definitions(context)
-                is WebSearchToolProvider -> provider.definitions(context)
-                else -> emptyList()
-            }
+        enabledProviders(context).flatMap { minimalDefinitions(it, context) }
+
+    private fun minimalDefinitions(provider: ToolProvider, context: GenerationContext): List<ToolDefinition> =
+        when (provider) {
+            is ShellToolProvider -> provider.minimalDefinitions(context)
+            is DeveloperTools, is WebSearchToolProvider -> provider.definitions(context)
+            is TodoToolProvider -> if (isDeveloperProject(context.conversationId)) provider.definitions(context) else emptyList()
+            else -> emptyList()
         }
 
     /**
@@ -165,8 +166,7 @@ internal class GenerationToolExecutor private constructor(
 
     /**
      * Definitions per user-facing group, ignoring the session's disabled set. Selector only.
-     * Low Context Mode sends only the compact Shell and Web definitions, so the selector prices
-     * exactly those instead of the full catalog the request never carries.
+     * The selector and request use the same compact provider policy in Low Context Mode.
      */
     fun sessionToolGroups(
         context: GenerationContext,
@@ -177,11 +177,7 @@ internal class GenerationToolExecutor private constructor(
             val definitions = if (!lowContextMode) {
                 provider.definitions(context)
             } else {
-                when (provider) {
-                    is ShellToolProvider -> provider.minimalDefinitions(context)
-                    is WebSearchToolProvider -> provider.definitions(context)
-                    else -> emptyList()
-                }
+                minimalDefinitions(provider, context)
             }
             group to definitions
         }.toMap()
@@ -379,7 +375,7 @@ internal fun finalToolState(result: ToolExecutionResult, originalToolName: Strin
     val resultObject = runCatching {
         Json.parseToJsonElement(protocol.orEmpty()).jsonObject
     }.getOrNull()
-    val projectJob = toolName == "project_terminal"
+    val projectJob = toolName == "project_terminal" || (toolName == "project_android" && resultObject?.containsKey("job_id") == true)
     val jobTool = projectJob || toolName in setOf("shell_exec", "shell_job_get", "shell_job_wait", "shell_job_stop")
     val payload = if (jobTool) resultObject?.get("result") as? JsonObject ?: resultObject else resultObject
     val errorCode = (payload?.get("error") as? JsonPrimitive)?.contentOrNull

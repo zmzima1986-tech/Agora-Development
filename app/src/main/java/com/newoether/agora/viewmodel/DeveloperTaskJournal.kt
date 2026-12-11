@@ -27,6 +27,7 @@ internal data class DeveloperTaskPoint(
     val pendingKeys: List<String> = emptyList(),
     val recent: List<String> = emptyList(),
     val reason: String = "",
+    val dispatchJournalVersion: Int = 0,
 )
 
 internal class DeveloperTaskJournal(base: File, project: String) {
