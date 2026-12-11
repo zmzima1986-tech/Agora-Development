@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_terminal_unavailable">O terminal do projeto requer a versão F-Droid com Linux.</string>
+    <string name="project_terminal_install">Instale o Linux nas configurações do ambiente isolado para iniciar comandos.</string>
+    <string name="project_terminal_history">Histórico de tarefas do terminal</string>
+    <string name="project_terminal_newer">Mais recentes</string>
+    <string name="project_terminal_older">Mais antigas</string>
+    <string name="project_terminal_interrupted">Interrompida</string>
+    <string name="project_terminal_stopping">Parando</string>
+    <string name="project_terminal_agent">Agente</string>
+    <string name="project_terminal_user">Usuário</string>
+    <string name="project_terminal_log_range">stdout/stderr combinados: bytes %1$d–%2$d de %3$d</string>
+    <string name="project_terminal_dropped">Bytes ignorados antes da página: %1$d</string>
+    <string name="project_terminal_input">Entrada do terminal</string>
+    <string name="project_terminal_send">Enviar</string>
+    <string name="project_terminal_resize">Tamanho do PTY</string>
+    <string name="project_terminal_rows">Linhas</string>
+    <string name="project_terminal_cols">Colunas</string>
+    <string name="project_terminal_waiting_pty">Aguardando um terminal interativo verificado (requer Python 3 no sistema convidado).</string>
+    <string name="project_terminal_minutes">Minutos</string>
+</resources>

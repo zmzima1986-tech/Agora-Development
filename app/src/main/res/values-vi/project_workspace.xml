@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_workspace_connect">Kết nối không gian làm việc</string>
+    <string name="project_workspace_disconnect">Ngắt kết nối không gian làm việc</string>
+    <string name="project_workspace_enabled">Đã kết nối không gian làm việc</string>
+    <string name="project_workspace_disabled">Đã ngắt kết nối không gian làm việc. Các tác vụ đã chấp nhận có thể tiếp tục; kết nối lại để quản lý.</string>
+</resources>

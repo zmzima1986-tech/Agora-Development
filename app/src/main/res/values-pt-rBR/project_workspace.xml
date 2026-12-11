@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_workspace_connect">Conectar espaço de trabalho</string>
+    <string name="project_workspace_disconnect">Desconectar espaço de trabalho</string>
+    <string name="project_workspace_enabled">Espaço de trabalho conectado</string>
+    <string name="project_workspace_disabled">Espaço de trabalho desconectado. As tarefas aceitas podem continuar; reconecte para gerenciá-las.</string>
+</resources>

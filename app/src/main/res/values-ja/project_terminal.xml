@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_terminal_unavailable">プロジェクトターミナルには Linux 対応の F-Droid 版が必要です。</string>
+    <string name="project_terminal_install">コマンドを実行するには、サンドボックス設定で Linux をインストールしてください。</string>
+    <string name="project_terminal_history">ターミナルのジョブ履歴</string>
+    <string name="project_terminal_newer">新しい順</string>
+    <string name="project_terminal_older">古い順</string>
+    <string name="project_terminal_interrupted">中断</string>
+    <string name="project_terminal_stopping">停止中</string>
+    <string name="project_terminal_agent">エージェント</string>
+    <string name="project_terminal_user">ユーザー</string>
+    <string name="project_terminal_log_range">統合 stdout/stderr：%3$d バイト中 %1$d–%2$d バイト</string>
+    <string name="project_terminal_dropped">ページより前のスキップされたバイト数：%1$d</string>
+    <string name="project_terminal_input">ターミナル入力</string>
+    <string name="project_terminal_send">送信</string>
+    <string name="project_terminal_resize">PTY サイズ</string>
+    <string name="project_terminal_rows">行</string>
+    <string name="project_terminal_cols">列</string>
+    <string name="project_terminal_waiting_pty">検証済みの対話型ターミナルを待機中（ゲスト環境に Python 3 が必要）。</string>
+    <string name="project_terminal_minutes">分</string>
+</resources>

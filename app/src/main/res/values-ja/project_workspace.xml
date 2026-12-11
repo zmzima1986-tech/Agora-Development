@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_workspace_connect">ワークスペースを接続</string>
+    <string name="project_workspace_disconnect">ワークスペースを切断</string>
+    <string name="project_workspace_enabled">ワークスペースを接続しました</string>
+    <string name="project_workspace_disabled">ワークスペースを切断しました。受理済みのジョブは続行する場合があります。管理するには再接続してください。</string>
+</resources>

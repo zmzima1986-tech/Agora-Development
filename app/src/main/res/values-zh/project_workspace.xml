@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_workspace_connect">连接工作区</string>
+    <string name="project_workspace_disconnect">断开工作区</string>
+    <string name="project_workspace_enabled">工作区已连接</string>
+    <string name="project_workspace_disabled">工作区已断开。已接受的任务可能继续运行；请重新连接以管理任务。</string>
+</resources>

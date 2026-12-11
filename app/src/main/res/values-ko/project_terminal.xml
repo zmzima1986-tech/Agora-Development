@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_terminal_unavailable">프로젝트 터미널에는 Linux를 지원하는 F-Droid 빌드가 필요합니다.</string>
+    <string name="project_terminal_install">명령을 시작하려면 샌드박스 설정에서 Linux를 설치하세요.</string>
+    <string name="project_terminal_history">터미널 작업 기록</string>
+    <string name="project_terminal_newer">최신</string>
+    <string name="project_terminal_older">이전</string>
+    <string name="project_terminal_interrupted">중단됨</string>
+    <string name="project_terminal_stopping">중지 중</string>
+    <string name="project_terminal_agent">에이전트</string>
+    <string name="project_terminal_user">사용자</string>
+    <string name="project_terminal_log_range">병합된 stdout/stderr: %3$d바이트 중 %1$d–%2$d바이트</string>
+    <string name="project_terminal_dropped">페이지 이전에 건너뛴 바이트: %1$d</string>
+    <string name="project_terminal_input">터미널 입력</string>
+    <string name="project_terminal_send">보내기</string>
+    <string name="project_terminal_resize">PTY 크기</string>
+    <string name="project_terminal_rows">행</string>
+    <string name="project_terminal_cols">열</string>
+    <string name="project_terminal_waiting_pty">검증된 대화형 터미널을 기다리는 중(게스트에 Python 3 필요).</string>
+    <string name="project_terminal_minutes">분</string>
+</resources>

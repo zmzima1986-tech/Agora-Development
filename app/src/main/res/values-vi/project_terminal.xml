@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_terminal_unavailable">Thiết bị đầu cuối của dự án yêu cầu bản F-Droid có Linux.</string>
+    <string name="project_terminal_install">Cài đặt Linux trong cài đặt môi trường cách ly để chạy lệnh.</string>
+    <string name="project_terminal_history">Lịch sử tác vụ của thiết bị đầu cuối</string>
+    <string name="project_terminal_newer">Mới hơn</string>
+    <string name="project_terminal_older">Cũ hơn</string>
+    <string name="project_terminal_interrupted">Đã gián đoạn</string>
+    <string name="project_terminal_stopping">Đang dừng</string>
+    <string name="project_terminal_agent">Tác nhân</string>
+    <string name="project_terminal_user">Người dùng</string>
+    <string name="project_terminal_log_range">stdout/stderr hợp nhất: byte %1$d–%2$d trên tổng số %3$d</string>
+    <string name="project_terminal_dropped">Số byte bị bỏ qua trước trang: %1$d</string>
+    <string name="project_terminal_input">Nhập vào thiết bị đầu cuối</string>
+    <string name="project_terminal_send">Gửi</string>
+    <string name="project_terminal_resize">Kích thước PTY</string>
+    <string name="project_terminal_rows">Hàng</string>
+    <string name="project_terminal_cols">Cột</string>
+    <string name="project_terminal_waiting_pty">Đang chờ thiết bị đầu cuối tương tác đã xác minh (yêu cầu Python 3 trong môi trường khách).</string>
+    <string name="project_terminal_minutes">Phút</string>
+</resources>

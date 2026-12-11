@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_terminal_unavailable">تتطلب طرفية المشروع إصدار F-Droid مع Linux.</string>
+    <string name="project_terminal_install">ثبّت Linux في إعدادات البيئة المعزولة لبدء الأوامر.</string>
+    <string name="project_terminal_history">سجل مهام الطرفية</string>
+    <string name="project_terminal_newer">الأحدث</string>
+    <string name="project_terminal_older">الأقدم</string>
+    <string name="project_terminal_interrupted">متوقف بسبب انقطاع</string>
+    <string name="project_terminal_stopping">جارٍ الإيقاف</string>
+    <string name="project_terminal_agent">الوكيل</string>
+    <string name="project_terminal_user">المستخدم</string>
+    <string name="project_terminal_log_range">stdout/stderr المدمجان: البايتات %1$d–%2$d من %3$d</string>
+    <string name="project_terminal_dropped">البايتات المتجاوزة قبل الصفحة: %1$d</string>
+    <string name="project_terminal_input">إدخال الطرفية</string>
+    <string name="project_terminal_send">إرسال</string>
+    <string name="project_terminal_resize">حجم PTY</string>
+    <string name="project_terminal_rows">الصفوف</string>
+    <string name="project_terminal_cols">الأعمدة</string>
+    <string name="project_terminal_waiting_pty">في انتظار طرفية تفاعلية تم التحقق منها (تتطلب Python 3 في البيئة الضيفة).</string>
+    <string name="project_terminal_minutes">دقائق</string>
+</resources>

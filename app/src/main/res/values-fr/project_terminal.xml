@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_terminal_unavailable">Le terminal du projet nécessite la version F-Droid avec Linux.</string>
+    <string name="project_terminal_install">Installez Linux dans les paramètres du bac à sable pour lancer des commandes.</string>
+    <string name="project_terminal_history">Historique des tâches du terminal</string>
+    <string name="project_terminal_newer">Plus récentes</string>
+    <string name="project_terminal_older">Plus anciennes</string>
+    <string name="project_terminal_interrupted">Interrompue</string>
+    <string name="project_terminal_stopping">Arrêt en cours</string>
+    <string name="project_terminal_agent">Agent</string>
+    <string name="project_terminal_user">Utilisateur</string>
+    <string name="project_terminal_log_range">stdout/stderr fusionnés : octets %1$d–%2$d sur %3$d</string>
+    <string name="project_terminal_dropped">Octets ignorés avant la page : %1$d</string>
+    <string name="project_terminal_input">Saisie du terminal</string>
+    <string name="project_terminal_send">Envoyer</string>
+    <string name="project_terminal_resize">Taille du PTY</string>
+    <string name="project_terminal_rows">Lignes</string>
+    <string name="project_terminal_cols">Colonnes</string>
+    <string name="project_terminal_waiting_pty">En attente d’un terminal interactif vérifié (Python 3 requis dans le système invité).</string>
+    <string name="project_terminal_minutes">Minutes</string>
+</resources>

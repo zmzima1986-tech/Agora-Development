@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_terminal_unavailable">项目终端需要支持 Linux 的 F-Droid 版本。</string>
+    <string name="project_terminal_install">请在沙盒设置中安装 Linux 以运行命令。</string>
+    <string name="project_terminal_history">终端任务历史</string>
+    <string name="project_terminal_newer">较新</string>
+    <string name="project_terminal_older">较旧</string>
+    <string name="project_terminal_interrupted">已中断</string>
+    <string name="project_terminal_stopping">正在停止</string>
+    <string name="project_terminal_agent">代理</string>
+    <string name="project_terminal_user">用户</string>
+    <string name="project_terminal_log_range">合并的 stdout/stderr：共 %3$d 字节，第 %1$d–%2$d 字节</string>
+    <string name="project_terminal_dropped">当前页之前跳过的字节数：%1$d</string>
+    <string name="project_terminal_input">终端输入</string>
+    <string name="project_terminal_send">发送</string>
+    <string name="project_terminal_resize">PTY 大小</string>
+    <string name="project_terminal_rows">行</string>
+    <string name="project_terminal_cols">列</string>
+    <string name="project_terminal_waiting_pty">正在等待经过验证的交互式终端（需要来宾环境中的 Python 3）。</string>
+    <string name="project_terminal_minutes">分钟</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_workspace_connect">ربط مساحة العمل</string>
+    <string name="project_workspace_disconnect">فصل مساحة العمل</string>
+    <string name="project_workspace_enabled">مساحة العمل متصلة</string>
+    <string name="project_workspace_disabled">تم فصل مساحة العمل. قد تستمر المهام المقبولة؛ أعد الاتصال لإدارتها.</string>
+</resources>

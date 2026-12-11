@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_terminal_unavailable">專案終端機需要支援 Linux 的 F-Droid 版本。</string>
+    <string name="project_terminal_install">請在沙箱設定中安裝 Linux 以執行指令。</string>
+    <string name="project_terminal_history">終端機工作歷程</string>
+    <string name="project_terminal_newer">較新</string>
+    <string name="project_terminal_older">較舊</string>
+    <string name="project_terminal_interrupted">已中斷</string>
+    <string name="project_terminal_stopping">正在停止</string>
+    <string name="project_terminal_agent">代理程式</string>
+    <string name="project_terminal_user">使用者</string>
+    <string name="project_terminal_log_range">合併的 stdout/stderr：共 %3$d 位元組，第 %1$d–%2$d 位元組</string>
+    <string name="project_terminal_dropped">目前頁面之前略過的位元組數：%1$d</string>
+    <string name="project_terminal_input">終端機輸入</string>
+    <string name="project_terminal_send">傳送</string>
+    <string name="project_terminal_resize">PTY 大小</string>
+    <string name="project_terminal_rows">列</string>
+    <string name="project_terminal_cols">欄</string>
+    <string name="project_terminal_waiting_pty">正在等待已驗證的互動式終端機（需要客體環境中的 Python 3）。</string>
+    <string name="project_terminal_minutes">分鐘</string>
+</resources>

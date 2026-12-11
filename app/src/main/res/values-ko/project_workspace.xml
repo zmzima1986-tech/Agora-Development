@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_workspace_connect">작업 공간 연결</string>
+    <string name="project_workspace_disconnect">작업 공간 연결 해제</string>
+    <string name="project_workspace_enabled">작업 공간 연결됨</string>
+    <string name="project_workspace_disabled">작업 공간 연결이 해제되었습니다. 수락된 작업은 계속될 수 있습니다. 관리하려면 다시 연결하세요.</string>
+</resources>

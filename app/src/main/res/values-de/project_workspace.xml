@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_workspace_connect">Arbeitsbereich verbinden</string>
+    <string name="project_workspace_disconnect">Arbeitsbereich trennen</string>
+    <string name="project_workspace_enabled">Arbeitsbereich verbunden</string>
+    <string name="project_workspace_disabled">Arbeitsbereich getrennt. Angenommene Aufgaben können weiterlaufen; zum Verwalten erneut verbinden.</string>
+</resources>
