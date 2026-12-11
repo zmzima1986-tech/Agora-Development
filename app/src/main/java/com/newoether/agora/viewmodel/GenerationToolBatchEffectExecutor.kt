@@ -355,6 +355,7 @@ internal data class AuthorizedToolBatchRequest(
     /** Per-generation single-image transcription flow, resolved from this generation's
      *  provider instances. Null disables tool-result image transcription. */
     val toolImageTranscriber: (suspend (ToolImageAttachment, suspend (String) -> Unit) -> String?)? = null,
+    val refusalBeforeCall: (suspend (StreamEvent.ToolCallRequest) -> String?)? = null,
 ) {
     init {
         require(calls.isNotEmpty())
@@ -410,7 +411,7 @@ internal class GenerationToolBatchEffectExecutor(
                     arguments = call.arguments,
                     context = request.context,
                     authorizedToolNames = request.authorizedToolNames,
-                    rejectionText = request.rejectionText,
+                    rejectionText = request.rejectionText ?: request.refusalBeforeCall?.invoke(call),
                     toolImageTranscriber = request.toolImageTranscriber,
                 ),
             ) { event ->

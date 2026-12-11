@@ -348,6 +348,7 @@ class GenerationManager(
                         authorizedToolNames = providerConfig.tools.orEmpty()
                             .mapTo(linkedSetOf()) { it.function.name },
                         rejectionText = COMPACT_TOOL_CALL_REJECTED.takeIf { rejectToolCalls },
+                        refusalBeforeCall = task?.let { it::refusalBeforeCall },
                         // file_view_image results reuse this generation's transcription flow when
                         // image transcription is enabled for the current model.
                         toolImageTranscriber =

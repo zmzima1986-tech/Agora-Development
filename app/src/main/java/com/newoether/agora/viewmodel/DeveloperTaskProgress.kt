@@ -48,7 +48,7 @@ internal fun DeveloperTaskPoint.admitBatch(calls: List<StreamEvent.ToolCallReque
         phase != "active" || inFlight -> error("Задача не принимает вызовы")
         keys.any { it in effects } || keys.size != keys.distinct().size -> "Повтор операции с теми же аргументами"
         effects.size + keys.size > 2048 -> "Достигнут предел журнала операций задачи"
-        else -> return copy(inFlight = true, pendingKeys = keys)
+        else -> return copy(inFlight = true, pendingKeys = emptyList())
     }
     return copy(phase = "paused", reason = reason)
 }
@@ -72,4 +72,13 @@ internal fun DeveloperTaskPoint.commitRound(id: String): DeveloperTaskPoint {
         effects = effects + pendingKeys, pendingKeys = emptyList(),
         phase = if (phase == "active" && why.isNotEmpty()) "paused" else phase,
         reason = why.ifEmpty { reason })
+}
+
+internal fun DeveloperTaskPoint.recordDispatch(call: StreamEvent.ToolCallRequest): DeveloperTaskPoint {
+    if (phase != "active") return this
+    check(inFlight)
+    val op = operation(call.name, call.arguments)
+    if (op.readOnly) return this
+    check(op.key !in pendingKeys && op.key !in effects) { "Операция уже была принята" }
+    return copy(pendingKeys = pendingKeys + op.key)
 }

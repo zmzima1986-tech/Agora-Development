@@ -85,6 +85,12 @@ internal class DeveloperTaskRecovery(
         if (state.generating.value || state.stopping.value || conversations.getLiveRun(project) != null) return false
         val run = conversations.getRun(point.run) ?: return false
         if (run.conversationId != project || !run.status.isTerminal) return false
+        if (run.stopRequestedAt != null || run.endReason == RunEndReason.USER_STOPPED) {
+            val stopped = point
+            journal.change { check(it == stopped); stopped.copy(phase = "stopped", reservation = null,
+                reason = "Остановлена владельцем") }
+            return false
+        }
         // Compact is a separate authorized Run. Adopt only its confirmed child on the selected path.
         if (point.phase in setOf("compacting", "paused") && visibleTip(project) != point.visible) {
             val compact = visibleTip(project)?.let { conversations.getMessage(it) }

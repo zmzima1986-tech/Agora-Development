@@ -51,7 +51,7 @@ internal class DeveloperTaskJournal(base: File, project: String) {
     }
     suspend fun snapshot() = withContext(Dispatchers.IO) { synchronized(lock) { read() } }
     suspend fun change(update: (DeveloperTaskPoint?) -> DeveloperTaskPoint) =
-        withContext(Dispatchers.IO) { synchronized(lock) { update(read()).also(::write) } }
+        withContext(Dispatchers.IO) { synchronized(lock) { val previous = read(); update(previous).also { if (it != previous) write(it) } } }
 
     companion object { private val lock = Any() }
 }
@@ -73,6 +73,10 @@ internal class DeveloperTaskRun(private val journal: DeveloperTaskJournal, priva
     suspend fun beforeBatch(calls: List<com.newoether.agora.api.StreamEvent.ToolCallRequest>) {
         val point = owned { it.admitBatch(calls) }
         check(point.inFlight) { point.reason }
+    }
+    suspend fun refusalBeforeCall(call: com.newoether.agora.api.StreamEvent.ToolCallRequest): String? {
+        val point = owned { it.recordDispatch(call) }
+        return if (point.phase == "active") null else "Вызов пропущен: ${point.reason}"
     }
     suspend fun staging(id: String, calls: List<com.newoether.agora.model.ToolCallData>) =
         owned { it.stageRound(id, calls) }
