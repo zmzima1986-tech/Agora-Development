@@ -67,7 +67,7 @@ internal class ProjectGitWire(private val repo: String, private val token: Strin
         check(advertised(branch, "git-upload-pack") == sha) { "Remote branch moved" }
         val c = open("git-upload-pack", false)
         try {
-            val request = packet("want $sha\n") + "0000".toByteArray() + packet("done\n")
+            val request = fetchRequest(sha)
             c.setFixedLengthStreamingMode(request.size)
             c.outputStream.use { it.write(request) }
             body(c, "application/x-git-upload-pack-result").use { input ->
@@ -84,7 +84,7 @@ internal class ProjectGitWire(private val repo: String, private val token: Strin
         require(old != new && old != "0".repeat(40) && new != "0".repeat(40))
         check(advertised(branch, "git-receive-pack") == old) { "Remote branch moved; refresh its SHA" }
         val ref = "refs/heads/$branch"
-        val command = packet("$old $new $ref\u0000report-status\n") + "0000".toByteArray()
+        val command = updateRequest(branch, old, new)
         val length = pack.length()
         require(length in 32..MAX_PACK)
         val c = open("git-receive-pack", false)
@@ -95,9 +95,7 @@ internal class ProjectGitWire(private val repo: String, private val token: Strin
                 pack.inputStream().use { copyGitBytes(it, out, length) }
             }
             body(c, "application/x-git-receive-pack-result").use { input ->
-                check(input.packet()?.toString(Charsets.UTF_8) == "unpack ok\n") { "GitHub rejected the pack" }
-                check(input.packet()?.toString(Charsets.UTF_8) == "ok $ref\n") { "GitHub rejected the branch update" }
-                check(input.packet() == null) { "Unexpected receive-pack status" }
+                requirePushStatus(input, ref)
             }
         } catch (e: java.io.IOException) {
             throw java.io.IOException("Push response unavailable. Read the remote branch SHA before retrying.", e)
@@ -106,6 +104,20 @@ internal class ProjectGitWire(private val repo: String, private val token: Strin
 
     companion object {
         const val MAX_PACK = 512L * 1024 * 1024
+        fun fetchRequest(sha: String) = packet("want ${validateGitHubSha(sha)}\n") + "0000".toByteArray() + packet("done\n")
+
+        fun updateRequest(branch: String, old: String, new: String): ByteArray {
+            require(old != new && old != "0".repeat(40) && new != "0".repeat(40))
+            val ref = "refs/heads/" + validateGitHubBranch(branch)
+            return packet("${validateGitHubSha(old)} ${validateGitHubSha(new)} $ref\u0000report-status\n") + "0000".toByteArray()
+        }
+
+        fun requirePushStatus(input: InputStream, ref: String) {
+            check(input.packet()?.toString(Charsets.UTF_8) == "unpack ok\n") { "GitHub rejected the pack" }
+            check(input.packet()?.toString(Charsets.UTF_8) == "ok $ref\n") { "GitHub rejected the branch update" }
+            check(input.packet() == null) { "Unexpected receive-pack status" }
+        }
+
         fun packet(line: String): ByteArray {
             val data = line.toByteArray()
             require(data.size <= 65516)
@@ -122,7 +134,9 @@ internal class ProjectGitWire(private val repo: String, private val token: Strin
                 }
                 return result
             }
-            val n = bytes(4).toString(Charsets.US_ASCII).toInt(16)
+            val digits = bytes(4).toString(Charsets.US_ASCII)
+            require(digits.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' })
+            val n = digits.toInt(16)
             if (n == 0) return null
             require(n in 4..65520)
             return bytes(n - 4)
