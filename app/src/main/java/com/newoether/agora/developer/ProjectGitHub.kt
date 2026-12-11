@@ -3,6 +3,7 @@ package com.newoether.agora.developer
 import android.util.AtomicFile
 import com.newoether.agora.util.SecretCrypto
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
@@ -53,6 +54,28 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
         val meta = request(repo, "", token)
         val actual = meta.getLong("id")
         check(actual == record.getLong("id") && meta.getString("full_name").equals(repo, true)) { "Repository identity changed" }
+        // A transfer can spend minutes downloading or packing. Recheck the approved
+        // binding and repository identity immediately before the final operation.
+        suspend fun revalidateGitBinding(protectDefault: Boolean) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            fun checkBinding() {
+                val current = synchronized(ProjectGitHub::class.java) {
+                    JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8))
+                }
+                require(current.getString("repo") == repo && current.getLong("id") == actual &&
+                    current.getString("secret") == record.getString("secret")) { "GitHub binding changed after approval" }
+            }
+            checkBinding()
+            val fresh = request(repo, "", token)
+            require(fresh.getLong("id") == actual && fresh.getString("full_name").equals(repo, true)) {
+                "Repository identity changed"
+            }
+            if (protectDefault) require(fresh.getString("default_branch") != options.branch) {
+                "Choose a development branch"
+            }
+            checkBinding()
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+        }
         when (action) {
             "repository" -> JSONObject().put("repository", meta.getString("full_name"))
                 .put("id", actual).put("default_branch", meta.getString("default_branch")).put("private", meta.getBoolean("private")).toString()
@@ -83,26 +106,23 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
                 require(options.branch != meta.getString("default_branch"))
                 ProjectGitTransfer(base, id, requireNotNull(sandbox) { "F-Droid Linux required" }, repo, token)
                     .push(options.branch, options.localHead, options.sha) {
-                        val currentRecord = synchronized(ProjectGitHub::class.java) {
-                            JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8))
-                        }
-                        require(currentRecord.getString("repo") == repo && currentRecord.getLong("id") == actual &&
-                            currentRecord.getString("secret") == record.getString("secret")) { "GitHub binding changed after approval" }
-                        val fresh = request(repo, "", token)
-                        require(fresh.getLong("id") == actual && fresh.getString("full_name").equals(repo, true) &&
-                            fresh.getString("default_branch") != options.branch) { "Repository or default branch changed" }
+                        revalidateGitBinding(protectDefault = true)
                     }.toString()
             }
             "pull" -> {
                 require(expectedId == actual && actual != archiveId && !repo.equals("zmzima1986-tech/Agora-Backup", true))
                 require(options.branch != meta.getString("default_branch")) { "Choose a development branch" }
                 ProjectGitTransfer(base, id, requireNotNull(sandbox) { "F-Droid Linux required" }, repo, token)
-                    .pull(options.branch, options.localHead, options.sha).toString()
+                    .pull(options.branch, options.localHead, options.sha) {
+                        revalidateGitBinding(protectDefault = true)
+                    }.toString()
             }
             "clone" -> {
                 require(expectedId == actual) { "Repository changed after approval" }
                 ProjectGitTransfer(base, id, requireNotNull(sandbox) { "F-Droid Linux required" }, repo, token)
-                    .clone(options.branch, options.sha).toString()
+                    .clone(options.branch, options.sha) {
+                        revalidateGitBinding(protectDefault = false)
+                    }.toString()
             }
             "import_snapshot" -> {
                 require(expectedId == actual) { "Repository changed after approval" }

@@ -126,7 +126,8 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
             .put("tracking_updated", tracked)
     }
 
-    suspend fun pull(branchName: String, localHead: String, remoteHead: String): JSONObject = staged { stage ->
+    suspend fun pull(branchName: String, localHead: String, remoteHead: String,
+        revalidate: suspend () -> Unit): JSONObject = staged { stage ->
         val branch = validateGitHubBranch(branchName)
         val old = validateGitHubSha(localHead)
         val new = validateGitHubSha(remoteHead)
@@ -143,12 +144,15 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
             g update-ref --no-deref 'refs/remotes/origin/$branch' '$new'
         """.trimIndent()
         DeveloperWorkspace(base, projectId).whileGitWrites {
+            revalidate()
+            currentCoroutineContext().ensureActive()
             sandbox.projectGitStep(projectId, stage, false, script)
         }
         JSONObject().put("action", "pull").put("branch", branch).put("head", new)
     }
 
-    suspend fun clone(branchName: String, expected: String): JSONObject = staged { stage ->
+    suspend fun clone(branchName: String, expected: String,
+        revalidate: suspend () -> Unit): JSONObject = staged { stage ->
         val branch = validateGitHubBranch(branchName)
         val sha = validateGitHubSha(expected)
         val workspace = DeveloperWorkspace(base, projectId)
@@ -165,6 +169,8 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
             g branch --set-upstream-to='origin/$branch' '$branch'
             test "${'$'}(g rev-parse HEAD)" = '$sha'
         """.trimIndent()
+        revalidate()
+        currentCoroutineContext().ensureActive()
         sandbox.projectGitStep(projectId, stage, true, script)
         JSONObject().put("action", "clone").put("repository", repo).put("branch", branch).put("head", sha)
             .put("submodules_initialized", false)
