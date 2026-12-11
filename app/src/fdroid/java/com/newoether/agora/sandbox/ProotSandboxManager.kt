@@ -408,7 +408,16 @@ class ProotSandboxManager internal constructor(
                 check(prepareAvailability()) { "Linux is unavailable" }
                 val dir = if (clone) File(stage, "checkout").also { check(it.mkdir()) } else workspace.linuxDirectory()
                 val result = SandboxProcessRunner.execute(runner().builder(script, homeMountPath, dir, stage), 120000)
-                check(result.exitCode == 0) { "Local Git operation failed (exit ${result.exitCode}); inspect git status before retrying" }
+                check(result.exitCode == 0) {
+                    when (result.exitCode) {
+                        41 -> "Local origin differs from the connected repository"
+                        42 -> "Switch to the approved local branch first"
+                        43 -> "Local HEAD changed after approval"
+                        44 -> "Working tree has local changes"
+                        45 -> "History cannot be fast-forwarded"
+                        else -> "Local Git failed (exit ${result.exitCode}); inspect git status before retrying"
+                    }
+                }
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 if (clone) workspace.publishClone(dir)
             }

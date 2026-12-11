@@ -6,4 +6,5 @@
     <string name="astra_git_preview">Посмотреть</string>
     <string name="astra_git_confirm">Подтвердить</string>
     <string name="astra_git_completed">Готово. Коммит %1$s</string>
+    <string name="astra_git_tracking">GitHub принял Push. Обновить локальный указатель удалённой ветки не удалось.</string>
 </resources>

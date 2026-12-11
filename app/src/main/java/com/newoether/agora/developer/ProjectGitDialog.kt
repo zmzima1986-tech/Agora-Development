@@ -23,6 +23,7 @@ internal fun ProjectGitDialog(client: ProjectGitHub, projectId: String, manager:
     var local by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
     var completed by remember { mutableStateOf("") }
+    var trackingStale by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val preview = bound
@@ -44,6 +45,7 @@ internal fun ProjectGitDialog(client: ProjectGitHub, projectId: String, manager:
                     Text(stringResource(R.string.astra_git_remote, preview.getString("sha")))
                     if (local.isNotEmpty()) Text(stringResource(R.string.astra_git_local, local))
                 }
+                if (trackingStale) Text(stringResource(R.string.astra_git_tracking))
                 if (busy) LinearProgressIndicator()
                 if (error.isNotEmpty()) Text(error)
             }
@@ -69,6 +71,7 @@ internal fun ProjectGitDialog(client: ProjectGitHub, projectId: String, manager:
                             val opts = GitHubOptions(branch = branch, sha = preview.getString("sha"), localHead = local)
                             val result = JSONObject(client.perform(action, expectedId = preview.getLong("id"),
                                 options = opts, sandbox = manager))
+                            trackingStale = !result.optBoolean("tracking_updated", true)
                             completed = result.getString("head")
                             onApplied()
                         }

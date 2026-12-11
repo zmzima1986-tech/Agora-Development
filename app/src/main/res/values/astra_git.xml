@@ -6,4 +6,5 @@
     <string name="astra_git_preview">Review</string>
     <string name="astra_git_confirm">Confirm</string>
     <string name="astra_git_completed">Completed at %1$s</string>
+    <string name="astra_git_tracking">GitHub accepted the push. The local tracking reference could not be updated.</string>
 </resources>

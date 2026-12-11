@@ -52,9 +52,9 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
         test -d .git
         test ! -L .git
         export GIT_DIR=.git GIT_WORK_TREE=.
-        test "$(g config --local --get-all remote.origin.url)" = '$url'
-        test "$(g symbolic-ref HEAD)" = 'refs/heads/$branch'
-        test "$(g rev-parse HEAD)" = '$head'
+        test "$(g config --local --get-all remote.origin.url)" = '$url' || exit 41
+        test "$(g symbolic-ref HEAD)" = 'refs/heads/$branch' || exit 42
+        test "$(g rev-parse HEAD)" = '$head' || exit 43
         for state in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-apply rebase-merge sequencer index.lock; do
             test ! -e ".git/${'$'}state"
         done
@@ -69,7 +69,7 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
         require(old != new) { "Tips already match" }
         val script = """
             ${localGuard(branch, new)}
-            g merge-base --is-ancestor '$old' '$new'
+            g merge-base --is-ancestor '$old' '$new' || exit 45
             g rev-list --topo-order --ancestry-path --max-count=4096 '$old..$new' > /mnt/agora-wire/revisions
             (
                 ulimit -f 16384
@@ -100,7 +100,18 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
             currentCoroutineContext().ensureActive()
             runInterruptible(Dispatchers.IO) { wire.push(branch, old, new, snapshot) }
         } finally { snapshot.delete() }
+        // A remote success stands even if the user switched local branches during upload.
+        val tracked = try {
+            val tracking = "refs/remotes/origin/$branch"
+            sandbox.projectGitStep(projectId, stage, false, """
+                ${localGuard(branch, new)}
+                g update-ref --no-deref '$tracking' '$new' '$old'
+            """.trimIndent())
+            true
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { false }
         JSONObject().put("action", "push").put("repository", repo).put("branch", branch).put("head", new)
+            .put("tracking_updated", tracked)
     }
 
     suspend fun pull(branchName: String, localHead: String, remoteHead: String): JSONObject = staged { stage ->
@@ -112,12 +123,12 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
         val script = """
             ${localGuard(branch, old)}
             dirty=$(g status --porcelain --untracked-files=all --ignore-submodules=none)
-            test -z "${'$'}dirty"
+            test -z "${'$'}dirty" || exit 44
             g index-pack --stdin --strict < /mnt/agora-wire/incoming.pack
-            g merge-base --is-ancestor '$old' '$new'
+            g merge-base --is-ancestor '$old' '$new' || exit 45
             g -c merge.autoStash=false merge --ff-only --no-overwrite-ignore --no-edit '$new'
             test "$(g rev-parse HEAD)" = '$new'
-            g update-ref 'refs/remotes/origin/$branch' '$new'
+            g update-ref --no-deref 'refs/remotes/origin/$branch' '$new'
         """.trimIndent()
         DeveloperWorkspace(base, projectId).whileGitWrites {
             sandbox.projectGitStep(projectId, stage, false, script)
@@ -137,7 +148,7 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
             g init --template= .
             g index-pack --stdin --strict < /mnt/agora-wire/incoming.pack
             g remote add origin '$url'
-            g update-ref 'refs/remotes/origin/$branch' '$sha'
+            g update-ref --no-deref 'refs/remotes/origin/$branch' '$sha'
             g checkout --no-recurse-submodules -b '$branch' '$sha'
             g branch --set-upstream-to='origin/$branch' '$branch'
             test "${'$'}(g rev-parse HEAD)" = '$sha'
