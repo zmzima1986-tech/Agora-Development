@@ -16,6 +16,8 @@ internal data class DeveloperTaskPoint(
     val run: String,
     val model: String,
     val anchor: String,
+    val visible: String = anchor,
+    val reservation: String? = null,
     val phase: String = "active",
     val inFlight: Boolean = false,
     val stagedResult: String? = null,
@@ -56,10 +58,10 @@ internal class DeveloperTaskRun(private val journal: DeveloperTaskJournal, priva
     private val kind: String, private val model: String) {
     suspend fun begin(parent: String?, placeholder: String) = journal.change { old ->
         if (kind.startsWith("developer_resume:")) {
-            check(old != null && kind.substringAfter(':') == old.run && parent == old.anchor &&
+            check(old != null && kind.substringAfter(':') == old.run && parent == old.visible && old.reservation == placeholder &&
                 !old.inFlight && old.phase == "resuming") { "Контрольная точка задачи изменилась" }
-            old.copy(run = run, anchor = placeholder, phase = "active", reason = "")
-        } else DeveloperTaskPoint(run, run, model, placeholder)
+            old.copy(run = run, visible = placeholder, reservation = null, phase = "active", reason = "")
+        } else DeveloperTaskPoint(run, run, model, parent ?: placeholder, visible = placeholder)
     }
 
     private suspend fun owned(edit: (DeveloperTaskPoint) -> DeveloperTaskPoint) = journal.change {

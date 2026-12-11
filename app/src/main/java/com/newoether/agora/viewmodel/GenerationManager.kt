@@ -181,7 +181,7 @@ class GenerationManager(
             },
         )
         val task = taskKind?.takeIf { !config.rejectToolCalls && com.newoether.agora.developer.isDeveloperProject(conversationId) }
-            ?.let { DeveloperTaskRun(DeveloperTaskJournal(app.noBackupFilesDir, conversationId), runId, it, config.modelId) }
+            ?.let { DeveloperTaskRun(DeveloperTaskJournal(app.noBackupFilesDir, conversationId), runId, it, modelName) }
         var taskStarted = false
         var terminalPersisted = false
         var terminalConversationVisible: Boolean? = null
@@ -223,7 +223,7 @@ class GenerationManager(
             }
             modelRunSequence = placeholder.runSequence
             parentId = placeholder.parentId
-            task?.begin(parentId, modelMessageId)
+            val taskInput = task?.begin(parentId, modelMessageId)?.anchor
             taskStarted = task != null
             requestTrace?.mark("generation_state_ready")
             foregroundLeaseAcquired = acquireGenerationForegroundLease(
@@ -264,7 +264,7 @@ class GenerationManager(
             if (output.currentStatus != MessageStatus.ERROR) {
             val (currentPath, rawProviderConfig) = apiPathBuilder.build(
                 GenerationApiPathRequest(
-                    parentId = parentId,
+                    parentId = taskInput ?: parentId,
                     conversationId = conversationId,
                     config = config,
                     context = ctx,

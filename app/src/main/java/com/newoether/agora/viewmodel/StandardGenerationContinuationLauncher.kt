@@ -31,6 +31,7 @@ internal data class StandardGenerationContinuationRequest(
     val queueDrainRequiresSuccess: Boolean = false,
     val continuesAfterSuccess: Boolean = false,
     val transformFinalText: (String, MessageStatus) -> String = { text, _ -> text },
+    val admissionGuard: suspend () -> Boolean = { true },
 )
 
 internal suspend fun launchStandardContinuationAfterGuidance(
@@ -106,7 +107,7 @@ internal class StandardGenerationContinuationLauncher(
                 if (!state.acquireGenerationAdmission(uiToken, executionCoordinator)) return@generation
                 val persistId = state.nextPersistId()
                 val launchAtBoundary: suspend () -> Unit = boundary@{
-                    if (!state.isCurrentToken(uiToken)) return@boundary
+                    if (!state.isCurrentToken(uiToken) || !request.admissionGuard()) return@boundary
                     val parent = conversations.getMessage(request.parentMessageId)
                         ?: return@boundary
                     val selectedChildren =

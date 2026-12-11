@@ -1,0 +1,99 @@
+package com.newoether.agora.viewmodel
+
+import com.newoether.agora.data.repository.ConversationRepository
+import com.newoether.agora.developer.isDeveloperProject
+import com.newoether.agora.model.RunEndReason
+import com.newoether.agora.util.Constants
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.withLock
+
+/** Re-admit through the standard Run launcher after ordinary conversation recovery releases its lock. */
+internal class DeveloperTaskRecovery(
+    private val base: File,
+    private val conversations: ConversationRepository,
+    private val registry: ConversationStateRegistry,
+    private val requests: GenerationRequestBuilder,
+    private val launcher: StandardGenerationContinuationLauncher,
+    private val report: (String) -> Unit,
+) {
+    private suspend fun visibleTip(project: String): String? {
+        val rows = conversations.getMessageTopologySnapshot(project)
+        return resolveSelectedPath(rows, null, conversations.restoreBranchSelections(project), { it.id },
+            { it.parentId }, { it.timestamp }, { it.id.startsWith(Constants.TOOL_MSG_PREFIX) ||
+                it.id.startsWith(Constants.RESULT_MSG_PREFIX) }).lastOrNull()?.id
+    }
+
+    suspend fun opened(project: String) {
+        if (!isDeveloperProject(project)) return
+        try { resume(project, manual = false) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { report(e.message ?: "Не удалось восстановить задачу Developer") }
+    }
+
+    suspend fun resume(project: String, manual: Boolean): Boolean {
+        require(isDeveloperProject(project))
+        val journal = DeveloperTaskJournal(base, project)
+        var point = journal.snapshot() ?: return false
+        if (point.phase in setOf("done", "stopped") || !manual && point.phase in setOf("paused", "review")) return false
+        val state = registry.getOrCreate(project)
+        if (state.generating.value || state.stopping.value || conversations.getLiveRun(project) != null) return false
+        val run = conversations.getRun(point.run) ?: return false
+        if (run.conversationId != project || !run.status.isTerminal) return false
+        if (point.phase == "resuming") {
+            val child = point.reservation?.let { conversations.getMessage(it) }
+            // The new Run may have bound its placeholder but died before entering the journal.
+            if (child != null && (child.conversationId != project || child.parentId != point.visible ||
+                conversations.getRun(child.runId)?.endReason != RunEndReason.PROCESS_RECOVERED)) return false
+            val prior = point
+            point = journal.change { check(it == prior); prior.copy(phase = "paused", reservation = null,
+                run = child?.runId ?: prior.run, visible = child?.id ?: prior.visible) }
+        } else if (point.phase == "active" && run.endReason != RunEndReason.PROCESS_RECOVERED) {
+            // Room may have settled while the process was dying. Its terminal decision wins.
+            val prior = point
+            journal.change { check(it == prior); prior.copy(phase = when (run.endReason) {
+                RunEndReason.MODEL_COMPLETED -> "done"
+                RunEndReason.USER_STOPPED -> "stopped"
+                else -> "paused"
+            }) }
+            return false
+        }
+        if (point.inFlight) {
+            val prior = point
+            val staged = prior.stagedResult?.let { conversations.getMessage(it) }
+            point = journal.change {
+                check(it == prior)
+                if (staged?.runId == prior.run && staged.conversationId == project && staged.id == prior.stagedResult)
+                    prior.commitRound(staged.id)
+                else prior.copy(phase = "review", reason = "Исход вызова неизвестен. Проверьте проект; повтор отключён.")
+            }
+            if (point.inFlight) { report(point.reason); return false }
+            if (!manual && point.phase != "active") return false
+        }
+        check(visibleTip(project) == point.visible) { "Ветка чата изменилась. Восстановление пропущено." }
+        check(conversations.getMessage(point.anchor)?.conversationId == project) { "Утеряна точка продолжения" }
+        val snapshot = requests.captureAdmissionSnapshot(project, UUID.randomUUID().toString(), point.model)
+        check(snapshot.selectedModelId == point.model) { "Изменилась модель задачи" }
+        val nextId = UUID.randomUUID().toString()
+        val expected = point
+        val launch = state.queueMutationMutex.withLock {
+            if (state.generating.value || state.stopping.value || state.queuedSends.value.isNotEmpty()) return false
+            val claimed = journal.change {
+                check(it == expected) { "Состояние задачи изменилось" }
+                expected.copy(phase = "resuming", reservation = nextId, reason = "",
+                    budgetStart = if (manual) expected.rounds else expected.budgetStart,
+                    recent = if (manual) emptyList() else expected.recent)
+            }
+            launcher.launch(StandardGenerationContinuationRequest(project, claimed.visible, snapshot,
+                modelMessageId = nextId, requestKind = "developer_resume:${claimed.run}", touchConversationOnAdmission = false,
+                admissionGuard = { journal.snapshot() == claimed && visibleTip(project) == claimed.visible &&
+                    state.queuedSends.value.isEmpty() }), state)
+        }
+        if (launch?.started?.await() == true) return true
+        journal.change { current -> requireNotNull(current).let {
+            if (it.reservation == nextId) it.copy(phase = "paused", reservation = null, reason = "Не удалось принять продолжение") else it
+        } }
+        return false
+    }
+}

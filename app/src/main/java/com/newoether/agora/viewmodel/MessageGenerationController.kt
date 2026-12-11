@@ -120,6 +120,8 @@ internal class MessageGenerationController(
             )
         },
     )
+    internal val developerTasks by lazy { DeveloperTaskRecovery(appContext.noBackupFilesDir, convRepo, registry,
+        requestBuilder, standardContinuationLauncher, onSnackbar) }
     private val compactController = ConversationCompactController(
         conversations = convRepo,
         operation = contextCompactor,
