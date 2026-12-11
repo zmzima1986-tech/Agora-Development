@@ -61,6 +61,15 @@ class ChatDrawerHostTest {
     }
 
     @Test
+    fun closedDrawerClaimsOnlyRightwardHorizontalGestures() {
+        assertEquals(ClosedDrawerGesture.WAIT, closedDrawerGesture(6f, 4f, 10f))
+        assertEquals(ClosedDrawerGesture.OPEN, closedDrawerGesture(22f, 5f, 10f))
+        assertEquals(ClosedDrawerGesture.PASS, closedDrawerGesture(-22f, 5f, 10f))
+        assertEquals(ClosedDrawerGesture.PASS, closedDrawerGesture(8f, 30f, 10f))
+        assertEquals(ClosedDrawerGesture.PASS, closedDrawerGesture(20f, 20f, 10f))
+    }
+
+    @Test
     fun hostIsTheSingleDrawerMotionAndResponsiveLayoutOwner() {
         val host = source("ui/chat/ChatDrawerHost.kt")
         val app = source("ui/chat/ChatApp.kt")
@@ -73,7 +82,10 @@ class ChatDrawerHostTest {
         assertTrue(host.contains("screenWidth > DRAWER_MAX_WIDTH + CHAT_APP_WIDTH_THRESHOLD"))
         assertTrue(host.contains("if (drawerEnabled && !sideBySide)"))
         assertTrue(host.contains("drawerDrag(state.isVisible || state.isAnimationRunning)"))
-        assertTrue(host.contains(".width(DRAWER_EDGE_WIDTH)"))
+        assertTrue(host.contains("then(closedDrawerSwipe)"))
+        assertTrue(host.contains("PointerEventPass.Initial"))
+        assertTrue(host.contains("ClosedDrawerGesture.PASS -> break"))
+        assertFalse(host.contains("DRAWER_EDGE_WIDTH"))
         assertTrue(app.contains("onDrawerProgressChanged(it)"))
         assertTrue(source("MainActivity.kt").contains("allowSwipe = chatDrawerProgress <= 0f"))
         // A touch during the settle animation must catch the drawer instead of losing every frame

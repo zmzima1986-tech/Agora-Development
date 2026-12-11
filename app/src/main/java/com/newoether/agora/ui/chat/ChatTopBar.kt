@@ -565,7 +565,7 @@ internal fun ChatTopBar(
                 ChatTopBarCapsule(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .width(chatTopBarButtonSize * (if (onOpenWorkspace != null && trailingActions == null) 3 else 2) + chatTopBarButtonInset * 2)
+                        .width(chatTopBarButtonSize * (if ((workspaceMode != null || onOpenWorkspace != null) && trailingActions == null) 3 else 2) + chatTopBarButtonInset * 2)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxHeight(),
@@ -573,7 +573,9 @@ internal fun ChatTopBar(
                     ) {
                         Spacer(modifier = Modifier.width(chatTopBarButtonInset))
                         if (trailingActions != null) trailingActions() else {
-                        onOpenWorkspace?.let { com.newoether.agora.ui.workspacepanel.OpenDeveloperWorkspaceButton(it) }
+                        if (workspaceMode != null) {
+                            com.newoether.agora.developer.DeveloperWorkspaceToggleButton(workspaceMode, chatTopBarButtonSize)
+                        } else onOpenWorkspace?.let { com.newoether.agora.ui.workspacepanel.OpenDeveloperWorkspaceButton(it) }
                         IconButton(onClick = onNewChat, enabled = newChatEnabled, modifier = Modifier.size(chatTopBarButtonSize)) {
                             Icon(Icons.Rounded.Add, contentDescription = newChatDescription ?: stringResource(R.string.new_chat), modifier = Modifier.size(30.dp))
                         }
@@ -602,14 +604,13 @@ internal fun ChatTopBar(
                                 tonalElevation = 16.dp,
                             ) {
                                 if (moreMenuContent != null) moreMenuContent { moreMenuOpen = false } else {
-                                workspaceMode?.let { mode ->
+                                // A non-gesture route remains available for accessibility and reduced motion.
+                                if (workspaceMode?.enabled == true && onOpenWorkspace != null) {
                                     AgoraDropdownMenuItem(
-                                        text = { Text(stringResource(if (mode.enabled)
-                                            R.string.project_workspace_disconnect else R.string.project_workspace_connect)) },
-                                        enabled = mode.toggle != null,
+                                        text = { Text(stringResource(R.string.agora_ws_open)) },
                                         onClick = {
                                             moreMenuOpen = false
-                                            mode.toggle?.invoke()
+                                            onOpenWorkspace()
                                         },
                                     )
                                 }
