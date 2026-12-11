@@ -749,7 +749,7 @@ class GenerationManager(
                         )
                         if (outcome is GenerationRunFinalizationOutcome.Settled) {
                             terminalPersisted = outcome.terminalPersisted
-                            if (terminalPersisted && taskStarted) task?.finish(output.currentStatus)
+                            if (terminalPersisted && taskStarted) task?.finish(output.currentStatus, endedForFollowUp)
                             // Keep the exact final snapshot as the overlay even when Room failed.
                             // It remains non-authoritative, but gives a later explicit Stop the
                             // complete content to persist instead of an older SENDING checkpoint.
@@ -792,7 +792,8 @@ class GenerationManager(
             )
         }
         GenerationExecutionResult(
-            followUpParentMessageId = followUpParentMessageId,
+            followUpParentMessageId = followUpParentMessageId.takeIf { terminalPersisted },
+            developerTask = task != null,
         )
     }
 }

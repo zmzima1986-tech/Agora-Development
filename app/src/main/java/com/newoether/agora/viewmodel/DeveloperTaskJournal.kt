@@ -44,8 +44,10 @@ internal class DeveloperTaskJournal(base: File, project: String) {
         val out = file.startWrite()
         try {
             out.write(json.encodeToString(point).toByteArray())
+            out.fd.sync()
             file.finishWrite(out)
         } catch (e: Throwable) { file.failWrite(out); throw e }
+        check(read() == point) { "Не удалось сохранить контрольную точку" }
     }
     suspend fun snapshot() = withContext(Dispatchers.IO) { synchronized(lock) { read() } }
     suspend fun change(update: (DeveloperTaskPoint?) -> DeveloperTaskPoint) =
@@ -79,11 +81,11 @@ internal class DeveloperTaskRun(private val journal: DeveloperTaskJournal, priva
         val point = journal.snapshot()
         check(point?.run == run && point.phase == "active") { point?.reason.orEmpty().ifEmpty { "Задача приостановлена" } }
     }
-    suspend fun finish(status: com.newoether.agora.model.MessageStatus) = owned {
+    suspend fun finish(status: com.newoether.agora.model.MessageStatus, compact: Boolean) = owned {
         when {
             it.phase != "active" -> it
             it.inFlight -> it.copy(phase = "review", reason = "Проверьте результат незавершённой операции")
-            status == com.newoether.agora.model.MessageStatus.SUCCESS -> it.copy(phase = "done")
+            status == com.newoether.agora.model.MessageStatus.SUCCESS -> it.copy(phase = if (compact) "compacting" else "done")
             status == com.newoether.agora.model.MessageStatus.STOPPED -> it.copy(phase = "stopped")
             else -> it.copy(phase = "paused", reason = "Генерация остановилась с ошибкой")
         }

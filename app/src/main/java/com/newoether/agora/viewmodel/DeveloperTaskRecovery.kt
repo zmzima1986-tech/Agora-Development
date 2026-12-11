@@ -18,11 +18,27 @@ internal class DeveloperTaskRecovery(
     private val launcher: StandardGenerationContinuationLauncher,
     private val report: (String) -> Unit,
 ) {
-    private suspend fun visibleTip(project: String): String? {
-        val rows = conversations.getMessageTopologySnapshot(project)
-        return resolveSelectedPath(rows, null, conversations.restoreBranchSelections(project), { it.id },
-            { it.parentId }, { it.timestamp }, { it.id.startsWith(Constants.TOOL_MSG_PREFIX) ||
-                it.id.startsWith(Constants.RESULT_MSG_PREFIX) }).lastOrNull()?.id
+    private suspend fun visibleTip(project: String) = conversations.getProviderContextTopologySnapshot(project)
+        ?.let(::selectedVisibleContextMessageIds)?.lastOrNull()
+
+    suspend fun compactContinuation(request: AutomaticCompactContinuationRequest, parent: String): StandardGenerationContinuationRequest? {
+        val gen = request.generationRequest
+        val ordinary = StandardGenerationContinuationRequest(gen.conversationId, parent, gen.snapshot,
+            touchConversationOnAdmission = false)
+        if (!request.developerTask) return ordinary
+        val journal = DeveloperTaskJournal(base, gen.conversationId)
+        val current = journal.snapshot() ?: return null
+        if (current.phase != "compacting" || current.run != gen.runId) return null
+        val compact = conversations.getMessage(parent) ?: return null
+        if (compact.parentId != current.visible || compact.conversationId != gen.conversationId ||
+            compact.status != com.newoether.agora.model.MessageStatus.SUCCESS) return null
+        val nextId = UUID.randomUUID().toString()
+        val claimed = journal.change {
+            check(it == current) { "Задача изменилась во время сжатия контекста" }
+            current.copy(visible = parent, anchor = parent, phase = "resuming", reservation = nextId)
+        }
+        return ordinary.copy(requestKind = "developer_resume:${current.run}", modelMessageId = nextId,
+            admissionGuard = { journal.snapshot() == claimed && visibleTip(gen.conversationId) == parent })
     }
 
     suspend fun control(project: String, action: String, stop: (String) -> Unit): SendAcceptance.Control? {
@@ -69,6 +85,15 @@ internal class DeveloperTaskRecovery(
         if (state.generating.value || state.stopping.value || conversations.getLiveRun(project) != null) return false
         val run = conversations.getRun(point.run) ?: return false
         if (run.conversationId != project || !run.status.isTerminal) return false
+        // Compact is a separate authorized Run. Adopt only its confirmed child on the selected path.
+        if (point.phase in setOf("compacting", "paused") && visibleTip(project) != point.visible) {
+            val compact = visibleTip(project)?.let { conversations.getMessage(it) }
+            if (compact == null || !compact.id.startsWith(Constants.COMPACT_MSG_PREFIX) ||
+                compact.parentId != point.visible || compact.conversationId != project ||
+                compact.status != com.newoether.agora.model.MessageStatus.SUCCESS) return false
+            val prior = point
+            point = journal.change { check(it == prior); prior.copy(visible = compact.id, anchor = compact.id) }
+        }
         if (point.phase == "resuming") {
             val child = point.reservation?.let { conversations.getMessage(it) }
             // The new Run may have bound its placeholder but died before entering the journal.
