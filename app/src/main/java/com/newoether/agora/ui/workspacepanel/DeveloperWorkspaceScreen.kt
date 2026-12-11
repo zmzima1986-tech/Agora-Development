@@ -2,6 +2,12 @@
 package com.newoether.agora.ui.workspacepanel
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,9 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -32,7 +36,6 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -113,26 +116,37 @@ fun DeveloperWorkspaceScreen(
                     }
                 }
             }
-            if (!expanded) LazyRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            if (!expanded) Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp).selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                items(WorkspaceTab.entries) { item ->
-                    FilterChip(
-                        selected = item == tab,
-                        onClick = { selectedName = item.name },
-                        label = {
-                            Column(
-                                modifier = Modifier.widthIn(min = 46.dp).padding(vertical = 7.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp),
-                            ) {
-                                WorkspaceTabIcon(item)
-                                Text(stringResource(item.labelRes()), style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        },
-                    )
+                WorkspaceTab.entries.forEach { item ->
+                    val selected = item == tab
+                    val colors = MaterialTheme.colorScheme
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = MaterialTheme.shapes.small,
+                        color = if (selected) colors.secondaryContainer else colors.surface,
+                        contentColor = if (selected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+                        border = if (selected) null else BorderStroke(1.dp, colors.outlineVariant),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                                .selectable(selected = selected, role = Role.Tab, onClick = { selectedName = item.name })
+                                .padding(horizontal = 2.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+                        ) {
+                            WorkspaceTabIcon(item)
+                            Text(
+                                stringResource(item.labelRes()),
+                                style = MaterialTheme.typography.labelSmall,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
             if (tab == WorkspaceTab.GITHUB && owner != null) Row {

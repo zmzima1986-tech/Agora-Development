@@ -35,7 +35,6 @@ import com.newoether.agora.ui.theme.ChatType
 internal fun DrawerPrimaryActions(
     isSwitching: Boolean,
     onTasks: () -> Unit,
-    onDeveloper: () -> Unit,
     onRemote: () -> Unit,
     onNewChat: () -> Unit,
 ) {
@@ -71,14 +70,6 @@ internal fun DrawerPrimaryActions(
         Text(stringResource(R.string.remote_title), style = ChatType.drawerButton)
     }
 
-    Spacer(modifier = Modifier.height(16.dp))
-
-    FilledTonalButton(
-        onClick = onDeveloper,
-        modifier = Modifier.fillMaxWidth().height(46.dp),
-    ) {
-        Text(stringResource(R.string.developer_title), style = ChatType.drawerButton)
-    }
     Spacer(modifier = Modifier.height(16.dp))
 
     val containerColor by animateColorAsState(
