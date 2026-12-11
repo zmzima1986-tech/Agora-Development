@@ -1,0 +1,110 @@
+package com.newoether.agora.developer
+
+import android.util.Base64
+import java.io.EOFException
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+/** Git v0 smart HTTP, single bound GitHub origin. Only the Android process authenticates. */
+internal class ProjectGitWire(private val repo: String, private val token: String) {
+    init {
+        require(repo.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9][A-Za-z0-9_.-]{0,99}")))
+    }
+
+    private fun open(service: String, advertise: Boolean): HttpURLConnection {
+        require(service in setOf("git-upload-pack", "git-receive-pack"))
+        val suffix = if (advertise) "info/refs?service=$service" else service
+        return (URL("https://github.com/$repo.git/$suffix").openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false
+            useCaches = false
+            connectTimeout = 15000
+            readTimeout = 40000
+            val auth = Base64.encodeToString("x-access-token:$token".toByteArray(), Base64.NO_WRAP)
+            setRequestProperty("Authorization", "Basic $auth")
+            setRequestProperty("Accept", "application/x-$service-" + if (advertise) "advertisement" else "result")
+            if (!advertise) {
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/x-$service-request")
+            }
+        }
+    }
+
+    private fun body(c: HttpURLConnection, type: String): InputStream {
+        check(c.responseCode == 200 && c.contentType?.substringBefore(';') == type) {
+            "GitHub smart HTTP rejected the request (HTTP ${c.responseCode})"
+        }
+        return c.inputStream.buffered()
+    }
+
+    fun advertised(branch: String, service: String): String {
+        val ref = "refs/heads/" + validateGitHubBranch(branch)
+        val c = open(service, true)
+        try {
+            body(c, "application/x-$service-advertisement").use { input ->
+                check(input.packet()?.toString(Charsets.UTF_8) == "# service=$service\n" && input.packet() == null)
+                repeat(100000) {
+                    val line = input.packet()?.toString(Charsets.UTF_8)?.substringBefore('\u0000')?.trimEnd('\n')
+                        ?: error("Branch is absent on GitHub")
+                    if (line.substringAfter(' ') == ref) return validateGitHubSha(line.substringBefore(' '))
+                }
+                error("Git advertisement exceeds limit")
+            }
+        } finally { c.disconnect() }
+    }
+
+    fun fetch(branch: String, expected: String, pack: File) {
+        val sha = validateGitHubSha(expected)
+        check(advertised(branch, "git-upload-pack") == sha) { "Remote branch moved" }
+        val c = open("git-upload-pack", false)
+        try {
+            val request = packet("want $sha\n") + "0000".toByteArray() + packet("done\n")
+            c.setFixedLengthStreamingMode(request.size)
+            c.outputStream.use { it.write(request) }
+            body(c, "application/x-git-upload-pack-result").use { input ->
+                check(input.packet()?.toString(Charsets.UTF_8) == "NAK\n") { "Unsupported Git negotiation" }
+                pack.outputStream().use { out -> copyGitBytes(input, out, MAX_PACK) }
+            }
+        } finally { c.disconnect() }
+    }
+
+    companion object {
+        const val MAX_PACK = 512L * 1024 * 1024
+        fun packet(line: String): ByteArray {
+            val data = line.toByteArray()
+            require(data.size <= 65516)
+            return (data.size + 4).toString(16).padStart(4, '0').toByteArray() + data
+        }
+        fun InputStream.packet(): ByteArray? {
+            fun bytes(size: Int): ByteArray {
+                val result = ByteArray(size)
+                var n = 0
+                while (n < size) {
+                    val read = read(result, n, size - n)
+                    if (read < 0) throw EOFException("Incomplete Git response")
+                    n += read
+                }
+                return result
+            }
+            val n = bytes(4).toString(Charsets.US_ASCII).toInt(16)
+            if (n == 0) return null
+            require(n in 4..65520)
+            return bytes(n - 4)
+        }
+        fun copyGitBytes(input: InputStream, output: OutputStream, limit: Long) {
+            val buf = ByteArray(65536)
+            var total = 0L
+            while (true) {
+                if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                val count = input.read(buf)
+                if (count < 0) return
+                total += count
+                require(total <= limit) { "Git transfer exceeds limit" }
+                output.write(buf, 0, count)
+            }
+        }
+    }
+}
