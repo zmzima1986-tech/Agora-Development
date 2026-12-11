@@ -47,7 +47,7 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
         set -eu
         export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 GIT_NO_REPLACE_OBJECTS=1
         unset GIT_CONFIG_COUNT GIT_CONFIG_PARAMETERS GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_INDEX_FILE GIT_COMMON_DIR GIT_NAMESPACE
-        g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c submodule.recurse=false "${'$'}@"; }
+        g() { git -c core.createObject=rename -c core.hooksPath=/dev/null -c core.fsmonitor=false -c submodule.recurse=false "${'$'}@"; }
     """.trimIndent()
 
     private fun localGuard(branch: String, head: String) = """
@@ -163,12 +163,26 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
         val script = """
             $setup
             g init --template= .
+            g config --local core.createObject rename
             g index-pack --stdin --strict < /mnt/agora-wire/incoming.pack
             g remote add origin '$url'
             g update-ref --no-deref 'refs/remotes/origin/$branch' '$sha'
             g checkout --no-recurse-submodules -b '$branch' '$sha'
             g branch --set-upstream-to='origin/$branch' '$branch'
-            test "${'$'}(g rev-parse HEAD)" = '$sha'
+            test "${'
+        """.trimIndent()
+        revalidate()
+        currentCoroutineContext().ensureActive()
+        workspace.whileGitWrites {
+            sandbox.projectGitStep(projectId, stage, true, script)
+        }
+        JSONObject().put("action", "clone").put("repository", repo).put("branch", branch).put("head", sha)
+            .put("submodules_initialized", false)
+    }
+}
+}(g rev-parse HEAD)" = '$sha'
+            g fsck --full --no-dangling
+            g status --porcelain
         """.trimIndent()
         revalidate()
         currentCoroutineContext().ensureActive()

@@ -431,7 +431,20 @@ class ProotSandboxManager internal constructor(
                     }
                 }
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
-                if (clone) workspace.publishClone(dir)
+                if (clone) {
+                    workspace.publishClone(dir)
+                    // Verify in a new guest process after the actual directory move.
+                    val verify = """
+                        set -eu
+                        export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1
+                        git -c core.hooksPath=/dev/null -c core.fsmonitor=false cat-file -e 'HEAD^{commit}'
+                        git -c core.hooksPath=/dev/null -c core.fsmonitor=false fsck --connectivity-only --no-dangling
+                        git -c core.hooksPath=/dev/null -c core.fsmonitor=false status --porcelain
+                    """.trimIndent()
+                    val published = SandboxProcessRunner.execute(
+                        runner().builder(verify, homeMountPath, workspace.linuxDirectory()), 120000)
+                    check(published.exitCode == 0) { "Clone files retained, but published Git verification failed (exit ${published.exitCode})" }
+                }
             }
         }
 

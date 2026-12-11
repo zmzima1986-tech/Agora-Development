@@ -66,6 +66,7 @@ internal class DeveloperWorkspace(base: File, id: String) {
         requireEmptyForClone()
         require(staged.absoluteFile == staged.canonicalFile && Files.isDirectory(staged.toPath(), NOFOLLOW_LINKS) &&
             Files.isDirectory(staged.toPath().resolve(".git"), NOFOLLOW_LINKS)) { "Invalid staged checkout" }
+        requirePortableGitMetadata(staged.toPath().resolve(".git"))
         Files.move(staged.toPath(), root, ATOMIC_MOVE, REPLACE_EXISTING)
         Unit
     }
@@ -294,4 +295,24 @@ internal class DeveloperWorkspace(base: File, id: String) {
             process.destroyForcibly()
         }
     }
+}
+
+/** Reject PRoot's path-dependent hardlink emulation in Git metadata before relocation. */
+internal fun requirePortableGitMetadata(git: java.nio.file.Path) {
+    check(Files.isDirectory(git, NOFOLLOW_LINKS)) { "Invalid Git metadata directory" }
+    Files.walkFileTree(git, object : java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+        private fun safe(path: java.nio.file.Path) {
+            check(!path.fileName.toString().startsWith(".l2s.") &&
+                !Files.isSymbolicLink(path)) { "Git metadata contains non-portable PRoot links" }
+        }
+        override fun preVisitDirectory(dir: java.nio.file.Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
+            safe(dir)
+            return java.nio.file.FileVisitResult.CONTINUE
+        }
+        override fun visitFile(file: java.nio.file.Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
+            safe(file)
+            check(attrs.isRegularFile) { "Invalid Git metadata file" }
+            return java.nio.file.FileVisitResult.CONTINUE
+        }
+    })
 }
