@@ -172,18 +172,7 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
             test "$(g rev-parse HEAD)" = '$sha'
             g fsck --full --no-dangling
             dirty=$(g status --porcelain --untracked-files=all --ignore-submodules=none)
-            test -z "${'
-        """.trimIndent()
-        revalidate()
-        currentCoroutineContext().ensureActive()
-        workspace.whileGitWrites {
-            sandbox.projectGitStep(projectId, stage, true, script)
-        }
-        JSONObject().put("action", "clone").put("repository", repo).put("branch", branch).put("head", sha)
-            .put("submodules_initialized", false)
-    }
-}
-}dirty"
+            test -z "${'$'}dirty"
         """.trimIndent()
         revalidate()
         currentCoroutineContext().ensureActive()
