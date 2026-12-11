@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -45,6 +46,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 internal val DRAWER_MAX_WIDTH = 360.dp
+internal val DRAWER_EDGE_WIDTH = 24.dp
 internal val CHAT_APP_WIDTH_THRESHOLD = 600.dp
 internal const val DRAWER_TWEEN_DURATION_MILLIS = 300
 
@@ -214,18 +216,19 @@ internal fun ChatDrawerHost(
     val progress = state.progress
     LaunchedEffect(progress) { onDrawerProgress(progress) }
     val dragState = rememberDraggableState(state::dispatchRawDelta)
-    val dragModifier = if (drawerEnabled && !sideBySide) {
-        Modifier.draggable(
+    fun drawerDrag(enabled: Boolean) = Modifier.draggable(
             state = dragState,
             orientation = Orientation.Horizontal,
-            enabled = true,
+            enabled = enabled,
             startDragImmediately = state.isAnimationRunning,
             onDragStarted = { state.takeOverAnimation() },
             onDragStopped = { velocity -> state.settle(velocity, motionPolicy) },
         )
-    } else {
-        Modifier
-    }
+    // Closed drawer must not consume leftward swipes in the middle of chat.
+    // The edge keeps its own stable gesture node, including while it opens.
+    val dragModifier = if (drawerEnabled && !sideBySide) {
+        drawerDrag(state.isVisible || state.isAnimationRunning)
+    } else Modifier
 
     Box(modifier = Modifier.fillMaxSize().then(dragModifier)) {
         Box(
@@ -240,6 +243,15 @@ internal fun ChatDrawerHost(
                 ),
         ) {
             content()
+        }
+
+        if (drawerEnabled && !sideBySide) {
+            Box(
+                Modifier.align(Alignment.CenterStart)
+                    .fillMaxHeight().width(DRAWER_EDGE_WIDTH)
+                    .zIndex(0.5f)
+                    .then(drawerDrag(true)),
+            )
         }
 
         if (!sideBySide && progress > 0f) {

@@ -442,6 +442,7 @@ fun MainNavigation(
     val snackbarVersionState = remember { mutableIntStateOf(0) }
     var snackbarVersion by snackbarVersionState
     var chatSnackbarOffset by remember { mutableStateOf(0.dp) }
+    var chatDrawerProgress by remember { mutableFloatStateOf(0f) }
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     // Full-screen media and text viewers, Settings, Tasks and Remote sit at the bottom (nav-bar
     // inset only), like the Settings pages; in chat the snackbar floats above the bottom bar. The
@@ -530,7 +531,7 @@ fun MainNavigation(
                 com.newoether.agora.viewmodel.LocalVoiceChat provides viewModel.voiceChat,
             ) {
                 com.newoether.agora.ui.workspacepanel.DeveloperWorkspacePager(
-                    allowSwipe = true,
+                    allowSwipe = chatDrawerProgress <= 0f,
                     navigationBlocked = topLevelPresentation.owner != TopLevelPresentation.CHAT,
                     workspace = { back ->
                         com.newoether.agora.developer.ProjectPanel(viewModel, back) {
@@ -608,7 +609,8 @@ fun MainNavigation(
                     onInitPdfSelection = onInitPdfSelection,
                     fullScreenViewerUrls = mediaPreviewTarget?.urls,
                     topLevelPresentation = if (covered) TopLevelPresentation.DEVELOPER else topLevelPresentation.owner,
-                    onSnackbarOffsetChanged = { chatSnackbarOffset = it }
+                    onSnackbarOffsetChanged = { chatSnackbarOffset = it },
+                    onDrawerProgressChanged = { chatDrawerProgress = it }
                 )
                 }
             }

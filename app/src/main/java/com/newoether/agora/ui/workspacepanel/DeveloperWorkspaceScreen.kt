@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -23,6 +24,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import com.newoether.agora.ui.motion.MotionAwareCircularProgressIndicator
@@ -46,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,6 +96,11 @@ fun DeveloperWorkspaceScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (!expanded && actions.openProjects != null) {
+                    IconButton(onClick = actions.openProjects, enabled = navigationEnabled) {
+                        Icon(Icons.Default.FolderOpen, stringResource(R.string.developer_title))
+                    }
+                }
                 if (tab == WorkspaceTab.TERMINAL) {
                     IconButton(onClick = { expanded = !expanded }) {
                         Icon(if (expanded) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
@@ -109,7 +121,17 @@ fun DeveloperWorkspaceScreen(
                     FilterChip(
                         selected = item == tab,
                         onClick = { selectedName = item.name },
-                        label = { Text(stringResource(item.labelRes())) },
+                        label = {
+                            Column(
+                                modifier = Modifier.widthIn(min = 46.dp).padding(vertical = 7.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                WorkspaceTabIcon(item)
+                                Text(stringResource(item.labelRes()), style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        },
                     )
                 }
             }
@@ -144,6 +166,18 @@ private fun WorkspaceTab.labelRes() = when (this) {
     WorkspaceTab.FILES -> R.string.agora_ws_files
     WorkspaceTab.TASKS -> R.string.agora_ws_tasks
     WorkspaceTab.BUILD -> R.string.agora_ws_build
+}
+
+@Composable
+private fun WorkspaceTabIcon(tab: WorkspaceTab) {
+    val modifier = Modifier.size(20.dp)
+    when (tab) {
+        WorkspaceTab.TERMINAL -> Icon(Icons.Default.Terminal, null, modifier)
+        WorkspaceTab.GITHUB -> Icon(painterResource(R.drawable.ic_workspace_github), null, modifier)
+        WorkspaceTab.FILES -> Icon(Icons.Default.Folder, null, modifier)
+        WorkspaceTab.TASKS -> Icon(Icons.Default.Checklist, null, modifier)
+        WorkspaceTab.BUILD -> Icon(Icons.Default.Build, null, modifier)
+    }
 }
 
 @Composable

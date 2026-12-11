@@ -72,6 +72,10 @@ class ChatDrawerHostTest {
         assertTrue(host.contains("internal val CHAT_APP_WIDTH_THRESHOLD = 600.dp"))
         assertTrue(host.contains("screenWidth > DRAWER_MAX_WIDTH + CHAT_APP_WIDTH_THRESHOLD"))
         assertTrue(host.contains("if (drawerEnabled && !sideBySide)"))
+        assertTrue(host.contains("drawerDrag(state.isVisible || state.isAnimationRunning)"))
+        assertTrue(host.contains(".width(DRAWER_EDGE_WIDTH)"))
+        assertTrue(app.contains("onDrawerProgressChanged(it)"))
+        assertTrue(source("MainActivity.kt").contains("allowSwipe = chatDrawerProgress <= 0f"))
         // A touch during the settle animation must catch the drawer instead of losing every frame
         // to the animation that keeps writing the offset.
         assertTrue(host.contains("startDragImmediately = state.isAnimationRunning"))

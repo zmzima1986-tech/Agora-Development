@@ -33,7 +33,7 @@ jobs:
       - name: Focused developer tests
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:testFdroidDebugUnitTest --tests 'com.newoether.agora.developer.*' --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+          ./gradlew :app:testFdroidDebugUnitTest --tests 'com.newoether.agora.developer.*' --tests 'com.newoether.agora.ui.workspacepanel.*' --tests 'com.newoether.agora.ui.chat.ChatDrawerHostTest' --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
           ./gradlew verifyKotlinFileSize :app:compilePlayDebugKotlin --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
       - name: Upload focused test reports
         if: always()

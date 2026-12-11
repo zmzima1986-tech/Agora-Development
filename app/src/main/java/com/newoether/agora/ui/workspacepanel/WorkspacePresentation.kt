@@ -81,6 +81,7 @@ data class WorkspaceActions(
     val stopRun: ((WorkspaceOwner, String) -> Unit)? = null,
     val openFile: ((WorkspaceOwner, String) -> Unit)? = null,
     val openArtifact: ((WorkspaceOwner, String, String) -> Unit)? = null,
+    val openProjects: (() -> Unit)? = null,
 )
 
 /** Reject a late result for another conversation or project instead of displaying it. */

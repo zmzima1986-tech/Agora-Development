@@ -83,6 +83,7 @@ fun ChatApp(
     onProcessTextConsumed: (String) -> Unit = {},
     shareRequest: com.newoether.agora.ShareRequest? = null,
     onShareConsumed: (String) -> Unit = {},
+    onDrawerProgressChanged: (Float) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -374,7 +375,7 @@ fun ChatApp(
         state = drawerState,
         drawerEnabled = drawerEnabled,
         motionPolicy = motionPolicy,
-        onDrawerProgress = { drawerProgress = it },
+        onDrawerProgress = { drawerProgress = it; onDrawerProgressChanged(it) },
         drawerContent = { drawerWidth, onRequestClose ->
             ChatDrawerContent(
                 viewModel = viewModel,

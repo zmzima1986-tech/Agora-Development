@@ -23,9 +23,8 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
     val project = selected?.takeIf { it.id == currentId && isDeveloperProject(it.id) }
     key(project?.id) {
         Column(Modifier.fillMaxSize()) {
-            TextButton(onClick = projects) { Text(stringResource(R.string.developer_title)) }
             if (project == null) {
-                DeveloperWorkspaceScreen(null, null, WorkspaceActions(), back)
+                DeveloperWorkspaceScreen(null, null, WorkspaceActions(openProjects = projects), back)
                 return@Column
             }
             val owner = WorkspaceOwner(project.id, project.id)
@@ -115,7 +114,7 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
                         else -> WorkspaceRunStatus.UNKNOWN
                     })
                 }) } ?: WorkspaceRead.Loading)
-            val actions = WorkspaceActions(connectGitHub = { if (it == owner) connecting = true },
+            val actions = WorkspaceActions(openProjects = projects, connectGitHub = { if (it == owner) connecting = true },
                 openArtifact = { target, run, artifact ->
                     if (target == owner && !downloading && vm.currentConversationId.value == project.id) {
                         downloading = true
