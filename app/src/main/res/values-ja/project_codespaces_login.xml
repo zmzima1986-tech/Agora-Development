@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_login">GitHub CLI にログイン</string>
+    <string name="project_codespaces_login_warning">CLI のログインは Agora とは別で、より多くのリポジトリへのアクセスを許可する場合があります。Linux は共有され、認証情報が安全な保管庫なしで保存され、コマンドから読み取られる場合があります。信頼できないコマンドを許可しないでください。</string>
+    <string name="project_codespaces_device_help">端末に表示されたワンタイムコードを GitHub で入力してください。AI に送信せず、端末に戻ってください。</string>
+    <string name="project_codespaces_device_open">GitHub デバイスログインを開く</string>
+</resources>

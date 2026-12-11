@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_login">Entrar no GitHub CLI</string>
+    <string name="project_codespaces_login_warning">O acesso CLI é separado do Agora e pode conceder acesso a mais repositórios. O Linux é compartilhado; comandos podem ler credenciais armazenadas sem cofre seguro. Não autorize comandos não confiáveis.</string>
+    <string name="project_codespaces_device_help">Digite no GitHub o código de uso único mostrado no terminal. Não envie à IA. Volte ao terminal.</string>
+    <string name="project_codespaces_device_open">Abrir login de dispositivo GitHub</string>
+</resources>

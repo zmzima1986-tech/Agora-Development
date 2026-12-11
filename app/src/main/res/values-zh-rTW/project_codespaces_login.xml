@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_login">登入 GitHub CLI</string>
+    <string name="project_codespaces_login_warning">CLI 登入獨立於 Agora，可能授予更多儲存庫的存取權限。Linux 為共用環境，指令可能讀取未透過安全金鑰庫保存的憑證。請勿批准不可信指令。</string>
+    <string name="project_codespaces_device_help">在 GitHub 輸入終端顯示的一次性代碼。不要傳送給 AI。然後返回終端。</string>
+    <string name="project_codespaces_device_open">開啟 GitHub 裝置登入</string>
+</resources>

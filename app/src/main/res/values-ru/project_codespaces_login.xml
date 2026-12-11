@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_login">Войти в GitHub CLI</string>
+    <string name="project_codespaces_login_warning">Вход CLI отдельный от Agora и может дать доступ к большему числу репозиториев. Linux общий: команды могут читать ключи CLI, которые могут храниться без защищённого хранилища. Не разрешайте недоверенные команды.</string>
+    <string name="project_codespaces_device_help">Введите одноразовый код из терминала на GitHub. Не отправляйте его ИИ. Затем вернитесь в терминал.</string>
+    <string name="project_codespaces_device_open">Открыть вход GitHub</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_login">Đăng nhập GitHub CLI</string>
+    <string name="project_codespaces_login_warning">Đăng nhập CLI tách biệt với Agora và có thể cấp quyền cho nhiều kho hơn. Linux dùng chung; lệnh có thể đọc thông tin xác thực lưu không có kho bảo mật. Không cho phép lệnh không đáng tin cậy.</string>
+    <string name="project_codespaces_device_help">Nhập mã dùng một lần từ terminal trên GitHub. Không gửi cho AI. Sau đó quay lại terminal.</string>
+    <string name="project_codespaces_device_open">Mở đăng nhập thiết bị GitHub</string>
+</resources>

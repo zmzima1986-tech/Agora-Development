@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_login">Bei GitHub CLI anmelden</string>
+    <string name="project_codespaces_login_warning">Die CLI-Anmeldung ist getrennt von Agora und kann Zugriff auf weitere Repositories gewähren. Linux wird gemeinsam genutzt; Befehle können Zugangsdaten lesen, die ohne Schlüsselbund gespeichert sein können. Keine nicht vertrauenswürdigen Befehle erlauben.</string>
+    <string name="project_codespaces_device_help">Gib den einmaligen Code aus dem Terminal auf GitHub ein. Nicht an die KI senden. Kehre danach zum Terminal zurück.</string>
+    <string name="project_codespaces_device_open">GitHub-Geräteanmeldung öffnen</string>
+</resources>

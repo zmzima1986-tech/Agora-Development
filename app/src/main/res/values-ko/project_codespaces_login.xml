@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_login">GitHub CLI 로그인</string>
+    <string name="project_codespaces_login_warning">CLI 로그인은 Agora와 별개이며 더 많은 저장소 접근을 허용할 수 있습니다. Linux는 공유되며 명령이 안전한 저장소 없이 저장된 인증 정보를 읽을 수 있습니다. 신뢰할 수 없는 명령을 허용하지 마세요.</string>
+    <string name="project_codespaces_device_help">터미널의 일회용 코드를 GitHub에 입력하세요. AI에 보내지 말고 터미널로 돌아오세요.</string>
+    <string name="project_codespaces_device_open">GitHub 기기 로그인 열기</string>
+</resources>

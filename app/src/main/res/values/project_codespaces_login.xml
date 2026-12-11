@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_login">Sign in to GitHub CLI</string>
+    <string name="project_codespaces_login_warning">CLI login is separate from Agora access and may grant access to more repositories. Linux is shared, so commands may read CLI credentials, which may be stored without a keyring. Do not approve untrusted shell commands.</string>
+    <string name="project_codespaces_device_help">Use the one-time code shown in the terminal on GitHub. Do not send it to the AI. Then return to this terminal.</string>
+    <string name="project_codespaces_device_open">Open GitHub device login</string>
+</resources>

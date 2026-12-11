@@ -19,6 +19,11 @@ import org.json.JSONObject
 
 internal data class ProjectCodespace(val name: String, val state: String)
 
+// Keep CLI state outside the project worktree. This avoids accidental Git adds;
+// the shared guest is NOT a security boundary between project commands.
+private const val CODESPACE_ENV = "set -eu; umask 077; cd /root; export HOME=/root XDG_CONFIG_HOME=/root/.config GH_CONFIG_DIR=/root/.config/agora-codespaces GIT_CONFIG_GLOBAL=/root/.gitconfig GH_HOST=github.com; "
+internal const val CODESPACE_LOGIN = CODESPACE_ENV + "gh auth login --web --hostname github.com --git-protocol https --scopes codespace"
+
 internal fun validateCodespaceName(name: String): String {
     require(name.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,127}"))) { "Invalid Codespace name" }
     return name
@@ -30,7 +35,16 @@ internal class ProjectCodespaces(
     private val github: ProjectGitHub,
     private val manager: SandboxManager,
 ) {
-    private val prefix = "GH_HOST=github.com GH_PROMPT_DISABLED=1 "
+    private val prefix = CODESPACE_ENV + "export GH_PROMPT_DISABLED=1; "
+
+    suspend fun login(binding: ProjectBindingIdentity, authorize: () -> Unit): String {
+        require(github.permissionBinding() == binding) { "GitHub connection changed" }
+        // Never install packages, upload keys or inject an Agora token automatically.
+        output(CODESPACE_ENV + "command -v gh >/dev/null; command -v ssh >/dev/null")
+        require(github.permissionBinding() == binding) { "GitHub connection changed" }
+        authorize()
+        return TerminalJob.parse(JSONObject(manager.startProjectJob(project, CODESPACE_LOGIN, 10 * 60_000, false, true))).id
+    }
     private fun repository(binding: ProjectBindingIdentity): String =
         binding.repository.also {
             require(it.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")))
@@ -45,7 +59,7 @@ internal class ProjectCodespaces(
         return result.stdout.trim()
     }
 
-    private suspend fun verify(binding: ProjectBindingIdentity) {
+    private suspend fun verify(binding: ProjectBindingIdentity): Long {
         require(github.permissionBinding() == binding) { "GitHub connection changed" }
         val repo = repository(binding)
         val account = JSONObject(github.perform("account"))
@@ -55,6 +69,7 @@ internal class ProjectCodespaces(
         require(actualRepo == binding.repositoryId && github.permissionBinding() == binding) {
             "GitHub repository identity changed"
         }
+        return account.getLong("id").also { require(it > 0) }
     }
 
     suspend fun list(binding: ProjectBindingIdentity): List<ProjectCodespace> {
@@ -73,7 +88,8 @@ internal class ProjectCodespaces(
 
     suspend fun connect(binding: ProjectBindingIdentity, selected: String, authorize: () -> Unit): String {
         val name = validateCodespaceName(selected)
-        verify(binding)
+        val owner = verify(binding)
+        val repo = repository(binding)
         val details = JSONObject(output(prefix + "gh codespace view --codespace $name --json name,repository,state"))
         require(details.getString("name") == name && details.getString("repository").equals(repository(binding), true)) {
             "Codespace does not belong to the connected repository"
@@ -81,7 +97,12 @@ internal class ProjectCodespaces(
         require(github.permissionBinding() == binding) { "GitHub connection changed" }
         authorize()
         // Real SSH via gh/OpenSSH; host verification and interactive prompts stay enabled.
-        val command = "GH_HOST=github.com gh codespace ssh --codespace $name"
+        // Repeat identity checks inside the admitted job, not just during UI preview.
+        val command = CODESPACE_ENV +
+            "test \"\$(gh api --hostname github.com user --jq .id)\" = '$owner'; " +
+            "test \"\$(gh api --hostname github.com repos/$repo --jq .id)\" = '${binding.repositoryId}'; " +
+            "test \"\$(gh codespace view --codespace $name --json repository --jq .repository)\" = '$repo'; " +
+            "exec gh codespace ssh --codespace $name"
         return TerminalJob.parse(JSONObject(manager.startProjectJob(project, command, 120 * 60_000, false, true))).id
     }
 }
@@ -98,6 +119,7 @@ internal fun ProjectCodespacesDialog(project: String, github: ProjectGitHub, man
     var selected by remember { mutableStateOf<ProjectCodespace?>(null) }
     var busy by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
+    var confirmLogin by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     val label = stringResource(R.string.project_codespaces_title)
     val failure = stringResource(R.string.project_codespaces_failed)
@@ -105,6 +127,9 @@ internal fun ProjectCodespacesDialog(project: String, github: ProjectGitHub, man
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(binding?.repository.orEmpty())
             Text(stringResource(R.string.project_codespaces_warning), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(enabled = binding != null && !busy, onClick = { confirmLogin = true }) {
+                Text(stringResource(R.string.project_codespaces_login))
+            }
             TextButton(onClick = {
                 try { uriHandler.openUri("https://github.com/codespaces") }
                 catch (_: Exception) { error = failure }
@@ -154,4 +179,28 @@ internal fun ProjectCodespacesDialog(project: String, github: ProjectGitHub, man
     }, dismissButton = {
         TextButton(onClick = close, enabled = !busy) { Text(stringResource(R.string.cancel)) }
     })
+    if (confirmLogin) AlertDialog(
+        onDismissRequest = { confirmLogin = false },
+        title = { Text(stringResource(R.string.project_codespaces_login)) },
+        text = { Text(stringResource(R.string.project_codespaces_login_warning)) },
+        confirmButton = {
+            TextButton(onClick = {
+                confirmLogin = false
+                val approved = binding ?: return@TextButton
+                busy = true; error = ""
+                scope.launch {
+                    try {
+                        check(current())
+                        val id = client.login(approved) {
+                            check(current() && github.permissionBinding() == approved)
+                        }
+                        onStarted(id)
+                    } catch (e: CancellationException) { throw e }
+                    catch (_: Exception) { error = failure }
+                    finally { busy = false }
+                }
+            }) { Text(stringResource(R.string.github_auth_sign_in)) }
+        },
+        dismissButton = { TextButton(onClick = { confirmLogin = false }) { Text(stringResource(R.string.cancel)) } }
+    )
 }

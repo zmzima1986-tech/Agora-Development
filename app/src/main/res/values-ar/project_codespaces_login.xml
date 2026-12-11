@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_login">تسجيل الدخول إلى GitHub CLI</string>
+    <string name="project_codespaces_login_warning">تسجيل دخول CLI منفصل عن Agora وقد يمنح وصولًا إلى مستودعات إضافية. Linux مشترك وقد تتمكن الأوامر من قراءة بيانات الاعتماد المخزنة دون مخزن آمن. لا تسمح بأوامر غير موثوقة.</string>
+    <string name="project_codespaces_device_help">أدخل الرمز المؤقت الظاهر في الطرفية على GitHub. لا ترسله إلى الذكاء الاصطناعي. ثم ارجع إلى الطرفية.</string>
+    <string name="project_codespaces_device_open">فتح تسجيل دخول GitHub</string>
+</resources>

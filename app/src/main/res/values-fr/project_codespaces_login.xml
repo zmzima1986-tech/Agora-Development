@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_login">Se connecter à GitHub CLI</string>
+    <string name="project_codespaces_login_warning">La connexion CLI est distincte d’Agora et peut donner accès à davantage de dépôts. Linux est partagé : les commandes peuvent lire les identifiants, éventuellement stockés sans trousseau sécurisé. N’autorisez pas de commandes non fiables.</string>
+    <string name="project_codespaces_device_help">Saisissez sur GitHub le code à usage unique affiché dans le terminal. Ne le transmettez pas à l’IA. Revenez ensuite au terminal.</string>
+    <string name="project_codespaces_device_open">Ouvrir la connexion GitHub</string>
+</resources>

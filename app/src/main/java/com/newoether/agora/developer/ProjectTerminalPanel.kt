@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +71,7 @@ internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, ref
     }
     val current by rememberUpdatedState(isCurrent)
     val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
     var jobs by remember(project) { mutableStateOf(emptyList<TerminalJob>()) }
     var selected by rememberSaveable(project) { mutableStateOf<String?>(null) }
     var historyOffset by remember(project) { mutableIntStateOf(0) }
@@ -187,6 +189,13 @@ internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, ref
             Text(stringResource(label) + " · " + stringResource(if (job.agent) R.string.project_terminal_agent else R.string.project_terminal_user) +
                 (job.exitCode?.let { " · exit " + it } ?: ""), style = MaterialTheme.typography.labelMedium)
             Text(job.command, fontFamily = FontFamily.Monospace, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (job.active && !job.agent && job.command == CODESPACE_LOGIN) {
+                Text(stringResource(R.string.project_codespaces_device_help), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = {
+                    try { uriHandler.openUri("https://github.com/login/device") }
+                    catch (_: Exception) { actionError = "https://github.com/login/device" }
+                }) { Text(stringResource(R.string.project_codespaces_device_open)) }
+            }
             if (job.active) {
                 OutlinedButton(onClick = { act { manager.stopProjectJob(project, job.id, false) } }, enabled = !busy) {
                     Text(stringResource(R.string.agora_ws_stop))
