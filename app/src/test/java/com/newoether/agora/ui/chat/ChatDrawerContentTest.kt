@@ -243,10 +243,15 @@ class ChatDrawerContentTest {
         val root = generateSequence(File(requireNotNull(System.getProperty("user.dir"))).absoluteFile) {
             it.parentFile
         }.first { File(it, "app/src/main/java").isDirectory }
-        // The three buttons now own their own file so they can live inside the scrolling list.
+        // Tasks, Remote, Developer and New Chat live inside the scrolling list.
         val primary = File(root,
             "app/src/main/java/com/newoether/agora/ui/chat/DrawerPrimaryActions.kt").readText()
-        assertEquals(2, Regex("""\.height\(46\.dp\)""").findAll(primary).count())
+        assertEquals(3, Regex("""\.height\(46\.dp\)""").findAll(primary).count())
+        for (action in listOf("onTasks", "onRemote", "onDeveloper")) {
+            assertTrue("$action must retain 46 dp height",
+                Regex("""onClick = ${action},\s+modifier = Modifier\.fillMaxWidth\(\)\.height\(46\.dp\)""")
+                    .containsMatchIn(primary))
+        }
         assertFalse(primary.contains("height(52.dp)"))
         assertTrue(primary.contains("Spacer(modifier = Modifier.height(2.dp))"))
         assertTrue(Regex("""topStart = 24\.dp,\s+topEnd = 24\.dp,\s+bottomStart = 5\.dp,\s+bottomEnd = 5\.dp,""")
@@ -255,13 +260,21 @@ class ChatDrawerContentTest {
             .containsMatchIn(primary))
         assertTrue(primary.indexOf("onClick = onTasks") < primary.indexOf("onClick = onRemote"))
 
-        // The drawer still owns focus clearing and closing for both of them.
+        // The drawer owns focus clearing and closing for all three navigation actions.
         val drawer = File(root,
             "app/src/main/java/com/newoether/agora/ui/chat/ChatDrawerContent.kt").readText()
         val actions = drawer.substringAfter("key = \"drawer:actions\"")
             .substringBefore("items(")
-        assertEquals(2, Regex("""focusManager\.clearFocus\(\)""").findAll(actions).count())
-        assertEquals(2, Regex("""scope\.launch \{ onRequestClose\(\) \}""").findAll(actions).count())
+        assertEquals(3, Regex("""focusManager\.clearFocus\(\)""").findAll(actions).count())
+        assertEquals(3, Regex("""scope\.launch \{ onRequestClose\(\) \}""").findAll(actions).count())
+        for ((callback, destination) in listOf(
+            "onTasks" to "onOpenTasks", "onRemote" to "onOpenRemote", "onDeveloper" to "onOpenDeveloper",
+        )) {
+            val body = actions.substringAfter("$callback = {", "").substringBefore("},")
+            assertTrue("Missing $callback navigation", body.contains("$destination()"))
+            assertTrue(body.indexOf("focusManager.clearFocus()") in 0 until body.indexOf("$destination()"))
+            assertTrue(body.indexOf("scope.launch { onRequestClose() }") > body.indexOf("$destination()"))
+        }
         assertTrue(actions.indexOf("onOpenTasks()") < actions.indexOf("onOpenRemote()"))
     }
     @Test

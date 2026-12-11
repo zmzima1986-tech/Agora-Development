@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.ServiceConnection
 import android.os.ParcelFileDescriptor
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import androidx.test.core.app.ApplicationProvider
@@ -144,18 +145,41 @@ class PhonePermissionBackendTest {
     }
     @Test fun pipeDeadlineClosesAStalledReadAndReturnsTimeout() = runTest {
         val descriptor = mockk<ParcelFileDescriptor>()
+        val started = CountDownLatch(1)
         val closed = CountDownLatch(1)
+        val finished = CountDownLatch(1)
         every { descriptor.close() } answers { closed.countDown(); Unit }
-        mockkConstructor(ParcelFileDescriptor.AutoCloseInputStream::class)
-        every { anyConstructed<ParcelFileDescriptor.AutoCloseInputStream>().read(any<ByteArray>()) } answers {
-            closed.await(5, TimeUnit.SECONDS)
-            throw IOException("closed")
+        // A real blocking stream avoids constructor instrumentation on the worker thread.
+        val input = object : InputStream() {
+            override fun read(): Int {
+                started.countDown()
+                try {
+                    if (!closed.await(10, TimeUnit.SECONDS)) throw IOException("test cleanup deadline")
+                    throw IOException("closed")
+                } finally {
+                    finished.countDown()
+                }
+            }
+            override fun read(bytes: ByteArray, offset: Int, length: Int): Int = read()
         }
-        every { anyConstructed<ParcelFileDescriptor.AutoCloseInputStream>().close() } just Runs
-        val result = async { runCatching { readPhonePipe(descriptor) } }
-        runCurrent(); advanceTimeBy(35_000); runCurrent()
-        assertEquals("device_timeout", (result.await().exceptionOrNull() as PhoneFailure).code)
-        verify(exactly = 1) { descriptor.close() }
+        try {
+            val result = async { runCatching { readPhonePipe(descriptor, openInput = { input }) } }
+            runCurrent()
+            assertTrue("Pipe worker must reach the blocking read", started.await(5, TimeUnit.SECONDS))
+            advanceTimeBy(34_999)
+            runCurrent()
+            assertFalse("Pipe must not time out early", result.isCompleted)
+            assertEquals(1L, closed.count)
+            advanceTimeBy(1)
+            runCurrent()
+            val failure = result.await().exceptionOrNull()
+            assertTrue("Expected PhoneFailure, got $failure", failure is PhoneFailure)
+            assertEquals("device_timeout", (failure as PhoneFailure).code)
+            verify(exactly = 1) { descriptor.close() }
+            assertTrue("Closing must unblock the reader", finished.await(5, TimeUnit.SECONDS))
+        } finally {
+            closed.countDown()
+        }
     }
     @Test fun accessibilityOldDestroyCannotDisconnectAReplacementInstance() {
         var disconnects = 0
