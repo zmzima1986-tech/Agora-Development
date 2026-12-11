@@ -472,7 +472,7 @@ class AppContainer(
                         com.newoether.agora.tool.AskUserToolProvider(askUser),
                         com.newoether.agora.developer.DeveloperTools(appContext.noBackupFilesDir,
                             sandboxManagerFactory?.create(), shellConfirmationController::confirmProjectCommand,
-                            shellConfirmationController::confirmProjectWrite),
+                            appContext.contentResolver, shellConfirmationController::confirmProjectWrite),
                     )
                 }
             },
