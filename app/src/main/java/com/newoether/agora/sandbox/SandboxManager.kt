@@ -110,6 +110,10 @@ interface SandboxManager {
         throw UnsupportedOperationException("Project terminal requires F-Droid Linux")
     suspend fun projectJobOutput(project: String, job: String, offset: Long, limit: Int, agentOnly: Boolean = false): String =
         throw UnsupportedOperationException("Project terminal requires F-Droid Linux")
+    suspend fun writeProjectPty(project: String, job: String, text: String): Unit =
+        throw UnsupportedOperationException("PTY requires F-Droid Linux")
+    suspend fun resizeProjectPty(project: String, job: String, rows: Int, cols: Int): Unit =
+        throw UnsupportedOperationException("PTY requires F-Droid Linux")
     suspend fun stopProjectJob(project: String, job: String, agent: Boolean): String =
         throw UnsupportedOperationException("Project terminal requires F-Droid Linux")
 

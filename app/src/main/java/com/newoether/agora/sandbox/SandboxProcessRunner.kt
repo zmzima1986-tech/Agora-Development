@@ -43,12 +43,14 @@ internal object SandboxProcessRunner {
         timeoutMs: Int,
         onStarted: (SandboxProcessIdentity?) -> Unit = {},
         onOutput: ((String) -> Unit)? = null,
+        input: (suspend (java.io.OutputStream) -> Unit)? = null,
     ): SandboxManager.SandboxResult = withContext(Dispatchers.IO) {
         val process = builder.redirectErrorStream(true).start()
         try {
             onStarted(SandboxProcessIdentity.of(process))
-            process.outputStream.close()
+            if (input == null) process.outputStream.close()
             supervisorScope {
+                val writer = input?.let { feed -> async(Dispatchers.IO) { process.outputStream.use { feed(it) } } }
                 val output = async(Dispatchers.IO) {
                     if (onOutput == null) {
                         process.inputStream.use { it.readBoundedShellOutput() }
@@ -93,6 +95,7 @@ internal object SandboxProcessRunner {
                         waitForExit(process) {
                             // A failed output checkpoint must stop the process promptly.
                             if (output.isCompleted) output.await()
+                            if (writer?.isCompleted == true) writer.await()
                         }
                     }
                     if (code == null) terminate(process)
@@ -128,6 +131,8 @@ internal object SandboxProcessRunner {
                         output.cancelAndJoin()
                     }
                     throw error
+                } finally {
+                    writer?.cancel()
                 }
             }
         } finally {

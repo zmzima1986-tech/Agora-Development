@@ -78,6 +78,8 @@ class ProotSandboxManager internal constructor(
     private fun runner(distribution: SandboxDistribution = _distribution.value) =
         ProotProcessRunner(context, rootfs(distribution), homeMountDir, ::sharedStorageHostDir)
 
+    private val projectPty by lazy { ProjectPty(context) }
+
     private val shellJobs by lazy {
         SandboxJobStore(
             File(context.filesDir, "sandbox-jobs"), mutationMutex,
@@ -89,9 +91,10 @@ class ProotSandboxManager internal constructor(
                 check(prepareAvailability()) { "Install Linux in the F-Droid sandbox settings" }
                 val workspace = com.newoether.agora.developer.DeveloperWorkspace(context.noBackupFilesDir, run.project)
                 workspace.whileGitWrites {
-                    check(!run.pty) { "PTY is unavailable" }
-                    val builder = runner().builder(run.command, homeMountPath, workspace.linuxDirectory())
-                    SandboxProcessRunner.execute(builder, run.timeoutMs, started, output)
+                    val root = workspace.linuxDirectory()
+                    val build = { cmd: String -> runner().builder(cmd, homeMountPath, root) }
+                    if (run.pty) projectPty.execute(run, build, started, output)
+                    else SandboxProcessRunner.execute(build(run.command), run.timeoutMs, started, output)
                 }
             },
             recoverProcess = { identity -> runner().interruptOrphan(identity) },
@@ -460,14 +463,18 @@ class ProotSandboxManager internal constructor(
         withContext(Dispatchers.IO) {
             require(com.newoether.agora.developer.isDeveloperProject(project))
             check(isAvailableSync()) { "Install Linux in the F-Droid sandbox settings" }
-            check(!pty) { "Interactive PTY is unavailable" }
+            require(!agent || !pty) { "Interactive input is reserved for the user" }
             validateTerminalRequest(command, timeoutMs)
             shellJobs.start(command, homeMountPath, timeoutMs, "", project, agent, pty)
         }
     override suspend fun projectJobs(project: String, offset: Int, limit: Int, agentOnly: Boolean) = shellJobs.list(offset, limit, project, agentOnly)
-    override suspend fun projectJob(project: String, job: String, agentOnly: Boolean) = shellJobs.get(job, project, agentOnly)
+    override suspend fun projectJob(project: String, job: String, agentOnly: Boolean) =
+        org.json.JSONObject(shellJobs.get(job, project, agentOnly)).put("pty_ready", projectPty.ready(project, job)).toString()
     override suspend fun projectJobOutput(project: String, job: String, offset: Long, limit: Int, agentOnly: Boolean) =
         shellJobs.readProjectOutput(project, job, offset, limit, agentOnly)
+    override suspend fun writeProjectPty(project: String, job: String, text: String) = projectPty.input(project, job, text)
+    override suspend fun resizeProjectPty(project: String, job: String, rows: Int, cols: Int) =
+        projectPty.resize(project, job, rows, cols)
     override suspend fun stopProjectJob(project: String, job: String, agent: Boolean) = shellJobs.stop(job, project, agent)
 
     override suspend fun startJob(command: String, workdir: String, timeoutMs: Int, description: String): String {
