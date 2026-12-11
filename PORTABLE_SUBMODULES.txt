@@ -1,0 +1,2 @@
+00d56b11c3477b99bc18562dc1d1834f0d961778 thirdparty/llama.cpp
+a7147b50d708567dbf884d21e0f0c8698bba0d10 thirdparty/proot

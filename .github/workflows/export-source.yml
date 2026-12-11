@@ -1,0 +1,47 @@
+name: Export complete Agora source archive
+
+on:
+  push:
+    branches: ["export/agora-portable"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    if: github.repository == 'zmzima1986-tech/Agora-Development'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Package source and exact submodules
+        shell: bash
+        run: |
+          set -euo pipefail
+          while read -r sha path; do
+            [[ "$(git -C "$path" rev-parse HEAD)" == "$sha" ]]
+          done < PORTABLE_SUBMODULES.txt
+          mkdir -p "$RUNNER_TEMP/agora-source" "$RUNNER_TEMP/export"
+          # Include only Git-tracked files, recursively including the submodules.
+          # No .git metadata, credentials, caches, GitHub Secrets or generated build files.
+          git ls-files --recurse-submodules -z | tar --null -T - -cf - | tar -xf - -C "$RUNNER_TEMP/agora-source"
+          cd "$RUNNER_TEMP/agora-source"
+          rm -f .github/workflows/export-source.yml
+          test -f thirdparty/llama.cpp/CMakeLists.txt
+          test -f thirdparty/proot/src/GNUmakefile
+          test -f gradle/wrapper/gradle-wrapper.jar
+          test -f .github/workflows/build.yml
+          zip -q -r -y "$RUNNER_TEMP/export/Agora-Developer-Full-Source.zip" .
+          unzip -tq "$RUNNER_TEMP/export/Agora-Developer-Full-Source.zip"
+          cd "$RUNNER_TEMP/export"
+          sha256sum Agora-Developer-Full-Source.zip > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agora-Developer-Full-Source
+          path: ${{ runner.temp }}/export/
+          if-no-files-found: error
+          compression-level: 0
