@@ -163,7 +163,8 @@ val prepareDeveloperWrapper = tasks.register<Sync>("prepareDeveloperWrapper") {
     }
     into(wrapperAssetDir)
 }
-android.sourceSets.named("main") { assets.srcDir(prepareDeveloperWrapper) }
+// AGP rejects Provider arguments in the legacy SourceSet API. preBuild wires generation explicitly.
+android.sourceSets.named("main") { assets.srcDir(wrapperAssetDir.get().asFile) }
 tasks.named("preBuild") { dependsOn(prepareDeveloperWrapper) }
 
 // Proot binaries (libproot_exec.so, libproot_loader.so, libtalloc.so) are
