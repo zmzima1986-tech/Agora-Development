@@ -53,9 +53,13 @@ internal class DeveloperWorkspace(base: File, id: String) {
 
     private fun requireEditable() = check(root.toString() !in gitWriters) { "Git is updating the project" }
 
-    internal fun requireEmptyForClone() = synchronized(lock) {
+    internal fun isEmptyForClone() = synchronized(lock) {
         val dir = resolve("", allowRoot = true)
-        check(Files.newDirectoryStream(dir).use { !it.iterator().hasNext() }) { "Clone requires an empty project" }
+        Files.newDirectoryStream(dir).use { !it.iterator().hasNext() }
+    }
+
+    internal fun requireEmptyForClone() = synchronized(lock) {
+        check(isEmptyForClone()) { "Clone requires an empty project" }
     }
 
     internal fun publishClone(staged: File) = synchronized(lock) {

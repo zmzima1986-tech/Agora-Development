@@ -95,6 +95,7 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
             })
             if (gitDialog) ProjectGitDialog(github, project.id,
                 remember { context.requireContainer().sandboxManagerFactory?.create() },
+                workspace = store,
                 isCurrent = { vm.currentConversationId.value == project.id },
                 onApplied = { refresh++; scope.launch { loadGit() } },
                 close = { gitDialog = false })

@@ -36,6 +36,31 @@ class ProjectGitTransportTest {
 
     private fun gitText(dir: File, vararg args: String) = git(dir, *args).decodeToString().trim()
 
+    @Test fun trustedBaseAliasIsAllowedButStagingSymlinksAreRejected() {
+        val real = folder.newFolder("real")
+        val alias = File(folder.root, "alias")
+        java.nio.file.Files.createSymbolicLink(alias.toPath(), real.toPath())
+        val project = "developer-" + UUID.randomUUID().toString()
+        val parent = projectGitStageParent(alias, project, create = true)
+        assertEquals(File(real.canonicalFile, "developer-git-transfer/$project"), parent)
+        val stage = java.nio.file.Files.createTempDirectory(parent.toPath(), "operation-").toFile()
+        requireProjectGitStage(alias, project, stage)
+        val link = File(parent, "operation-link")
+        java.nio.file.Files.createSymbolicLink(link.toPath(), stage.toPath())
+        rejected { requireProjectGitStage(alias, project, link) }
+        val other = "developer-" + UUID.randomUUID().toString()
+        java.nio.file.Files.createSymbolicLink(File(parent.parentFile, other).toPath(), parent.toPath())
+        rejected { projectGitStageParent(alias, other, create = true) }
+    }
+
+    @Test fun opaqueGitHubCredentialsAcceptNewLengthWithoutControlCharacters() {
+        assertTrue(validGitHubCredential("ghs_" + "a".repeat(516)))
+        assertTrue(validGitHubCredential("ghs_" + "a".repeat(36)))
+        assertFalse(validGitHubCredential("ghs_a\r\nb"))
+        assertFalse(validGitHubCredential("ghs_a b"))
+        assertFalse(validGitHubCredential("a".repeat(4097)))
+    }
+
     @Test fun binaryCloneAndSingleRefPushAgainstLocalGitServices() {
         val source = folder.newFolder("source")
         val checkout = folder.newFolder("checkout")

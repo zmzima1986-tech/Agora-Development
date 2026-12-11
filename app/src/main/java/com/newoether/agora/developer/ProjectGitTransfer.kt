@@ -21,11 +21,12 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
     private suspend fun <T> staged(block: suspend (File) -> T): T {
         require(isDeveloperProject(projectId))
         check(sandbox.isAvailableSync()) { "Install the F-Droid Linux sandbox and Git first" }
-        val parent = File(base, "developer-git-transfer/$projectId").toPath()
-        Files.createDirectories(parent)
-        require(parent.toFile().canonicalFile == parent.toFile().absoluteFile) { "Invalid Git staging directory" }
+        val parent = projectGitStageParent(base, projectId, create = true).toPath()
         val stage = Files.createTempDirectory(parent, "operation-")
-        try { return block(stage.toFile()) }
+        try {
+            requireProjectGitStage(base, projectId, stage.toFile())
+            return block(stage.toFile())
+        }
         finally {
             // A checked-out symlink can point outside staging. Never follow it during cleanup.
             Files.walkFileTree(stage, object : SimpleFileVisitor<Path>() {

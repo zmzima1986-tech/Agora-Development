@@ -64,6 +64,7 @@ internal fun safeGitHubDownload(url: URL): Boolean {
 
 /** Only fixed GitHub REST paths are constructed here. Credentials never enter tool results. */
 internal class ProjectGitHubApi(private val token: String) {
+    init { require(validGitHubCredential(token)) }
     private val pageSize = 20
     private val RUN_FIELDS = listOf("id", "workflow_id", "name", "event", "status", "conclusion",
         "head_sha", "head_branch", "html_url", "created_at", "run_attempt")

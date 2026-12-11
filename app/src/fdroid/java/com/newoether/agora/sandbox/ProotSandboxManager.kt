@@ -413,11 +413,11 @@ class ProotSandboxManager internal constructor(
     override suspend fun projectGitStep(projectId: String, stage: File, clone: Boolean, script: String): Unit =
         withContext(Dispatchers.IO) {
             val workspace = com.newoether.agora.developer.DeveloperWorkspace(context.noBackupFilesDir, projectId)
-            val parent = File(context.noBackupFilesDir, "developer-git-transfer/$projectId")
-            require(stage.canonicalFile == stage.absoluteFile && stage.parentFile == parent && stage.isDirectory)
+            com.newoether.agora.developer.requireProjectGitStage(context.noBackupFilesDir, projectId, stage)
             shellJobs.recover()
             mutationMutex.withLock {
                 check(prepareAvailability()) { "Linux is unavailable" }
+                com.newoether.agora.developer.requireProjectGitStage(context.noBackupFilesDir, projectId, stage)
                 val dir = if (clone) File(stage, "checkout").also { check(it.mkdir()) } else workspace.linuxDirectory()
                 val result = SandboxProcessRunner.execute(runner().builder(script, homeMountPath, dir, stage), 120000)
                 check(result.exitCode == 0) {

@@ -11,11 +11,14 @@ import androidx.compose.ui.res.stringResource
 import com.newoether.agora.R
 import com.newoether.agora.sandbox.SandboxManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
 @Composable
 internal fun ProjectGitDialog(client: ProjectGitHub, projectId: String, manager: SandboxManager?,
+    workspace: DeveloperWorkspace,
     isCurrent: () -> Boolean, onApplied: () -> Unit, close: () -> Unit) {
     var action by remember { mutableStateOf("clone") }
     var branch by remember { mutableStateOf("") }
@@ -26,6 +29,15 @@ internal fun ProjectGitDialog(client: ProjectGitHub, projectId: String, manager:
     var trackingStale by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val emptyRequired = stringResource(R.string.astra_git_empty_required)
+    val cloneFirst = stringResource(R.string.astra_git_clone_first)
+    LaunchedEffect(client, projectId) {
+        try {
+            val remote = JSONObject(client.perform("repository"))
+            if (branch.isBlank()) branch = validateGitHubBranch(remote.getString("default_branch"))
+        } catch (e: CancellationException) { throw e }
+        catch (_: Exception) { /* Manual branch entry remains available. */ }
+    }
     val preview = bound
     AlertDialog(onDismissRequest = { if (!busy) close() }, title = { Text(stringResource(R.string.astra_git_transfer)) },
         text = {
@@ -60,13 +72,15 @@ internal fun ProjectGitDialog(client: ProjectGitHub, projectId: String, manager:
                         check(manager != null && manager.isAvailableSync()) { "F-Droid Linux and Git required" }
                         if (preview == null) {
                             val ref = validateGitHubBranch(branch)
-                            val tip = JSONObject(client.perform("branch_tip", options = GitHubOptions(branch = ref)))
+                            if (action == "clone") {
+                                check(withContext(Dispatchers.IO) { workspace.isEmptyForClone() }) { emptyRequired }
+                            }
                             local = if (action == "clone") "" else {
                                 val head = manager.executeProjectCommand(projectId, "git rev-parse HEAD")
-                                check(head.exitCode == 0) { "Cannot read local HEAD" }
+                                check(head.exitCode == 0) { cloneFirst }
                                 validateGitHubSha(head.stdout.trim())
                             }
-                            bound = tip
+                            bound = JSONObject(client.perform("branch_tip", options = GitHubOptions(branch = ref)))
                         } else {
                             val opts = GitHubOptions(branch = branch, sha = preview.getString("sha"), localHead = local)
                             val result = JSONObject(client.perform(action, expectedId = preview.getLong("id"),

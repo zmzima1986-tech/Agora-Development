@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="astra_git_empty_required">複製需要空專案。請建立新專案以保留現有檔案。</string>
+    <string name="astra_git_clone_first">請先複製儲存庫。</string>
+</resources>

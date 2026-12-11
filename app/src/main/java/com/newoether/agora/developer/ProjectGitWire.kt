@@ -11,6 +11,7 @@ import java.net.URL
 /** Git v0 smart HTTP, single bound GitHub origin. Only the Android process authenticates. */
 internal class ProjectGitWire(private val repo: String, private val token: String) {
     init {
+        require(validGitHubCredential(token))
         require(repo.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")) && repo.substringAfter('/') !in setOf(".", ".."))
     }
 

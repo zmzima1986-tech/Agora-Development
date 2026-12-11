@@ -188,7 +188,7 @@ internal class GitHubLocalAppClient(
             JSONObject().put("permissions", JSONObject().put(permission, "write")))
         val grant = runCatching { JSONObject(response) }.getOrElse { error("Invalid GitHub installation grant") }
         val token = grant.optString("token")
-        require(token.length in 10..512 && token.none(Char::isWhitespace)) { "GitHub installation token unavailable" }
+        require(token.length >= 10 && validGitHubCredential(token)) { "GitHub installation token unavailable" }
         require(grant.optJSONObject("permissions")?.optString(permission) == "write") {
             "GitHub did not grant the required repository creation permission"
         }
@@ -224,7 +224,7 @@ internal class GitHubLocalAppClient(
         val response = appRequest("/app/installations/$installationId/access_tokens", body)
         val json = runCatching { JSONObject(response) }.getOrElse { error("Invalid GitHub installation token response") }
         val secret = json.optString("token")
-        require(secret.length in 10..512 && secret.none(Char::isWhitespace)) { "GitHub installation token unavailable" }
+        require(secret.length >= 10 && validGitHubCredential(secret)) { "GitHub installation token unavailable" }
         return secret
     }
 

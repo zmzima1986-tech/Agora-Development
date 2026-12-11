@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="astra_git_empty_required">Zum Klonen ist ein leeres Projekt erforderlich. Erstelle ein neues Projekt, um vorhandene Dateien zu behalten.</string>
+    <string name="astra_git_clone_first">Klone zuerst das Repository.</string>
+</resources>

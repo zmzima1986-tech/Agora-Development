@@ -45,8 +45,8 @@ internal fun parseGitHubDevicePoll(json: JSONObject, interval: Long): GitHubDevi
         "incorrect_client_credentials" -> GitHubDevicePoll.Failed("GitHub App client ID is not configured correctly")
         "" -> {
             val token = json.optString("access_token")
-            if (token.startsWith("ghu_") && token.length in 10..512 &&
-                token.none(Char::isWhitespace) && json.optString("token_type").equals("bearer", true)) {
+            if (token.startsWith("ghu_") && token.length >= 10 &&
+                validGitHubCredential(token) && json.optString("token_type").equals("bearer", true)) {
                 GitHubDevicePoll.Granted(token)
             } else GitHubDevicePoll.Failed("GitHub did not return an App user token")
         }
