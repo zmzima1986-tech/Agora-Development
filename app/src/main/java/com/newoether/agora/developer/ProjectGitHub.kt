@@ -232,7 +232,9 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
                 val accepted = request(repo, "/actions/workflows/$workflow/dispatches", token, JSONObject().put("ref", ref))
                 JSONObject().put("accepted", true).put("branch", ref).put("requested_sha", sha)
                     .put("workflow", workflow).put("status", "requested").apply {
-                    if (accepted.has("workflow_run_id")) put("run_id", accepted.getLong("workflow_run_id"))
+                    val run = accepted.optLong("workflow_run_id")
+                    if (run > 0) put("run_id", run)
+                    else put("reconciliation_required", true)
                 }.toString()
             }
             else -> error("Unknown GitHub operation")
@@ -256,6 +258,9 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
             c.setRequestProperty("Accept", "application/vnd.github+json")
             c.setRequestProperty("Authorization", "Bearer $token")
             c.setRequestProperty("User-Agent", "Agora-Developer")
+            if (body != null && suffix.endsWith("/dispatches")) {
+                c.setRequestProperty("X-GitHub-Api-Version", "2026-03-10")
+            }
             if (body != null) {
                 c.requestMethod = "POST"
                 c.doOutput = true

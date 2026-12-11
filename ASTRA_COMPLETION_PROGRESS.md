@@ -27,3 +27,7 @@
 ### Передача APK владельцу
 
 Добавлен ProjectApkDownloads.kt, изменены ProjectApkArtifact.kt, DeveloperTools.kt и AppContainer.kt. На Android 10+ export_apk берёт локальный путь или точную пару run_id/artifact_id уже скачанного файла, требует известный SHA-256 и отдельное согласие. После записи перечитывает файл в Downloads/Agora Developer и сравнивает хеш перед публикацией. Используется MediaStore без новых разрешений. Установка остаётся действием владельца. Ручная проверка MediaStore на устройстве ещё предстоит. Далее — связать dispatch с новым, а не старым запуском Actions, и обеспечить подготовку workflow для новых проектов.
+
+### Привязка ответа dispatch к запуску
+
+Изменены ProjectGitHub.kt и DeveloperTools.kt. Для запроса dispatch явно выбрана версия REST 2026-03-10 с ответом workflow_run_id. Агент получает фактический ID запуска; ответ без ID требует сверки, повторная отправка команды не выполняется. Контракт проверен по https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event . Сетевой запуск сборки не выполнялся. Далее — локальная подготовка минимального workflow в пользовательском Android-проекте.
