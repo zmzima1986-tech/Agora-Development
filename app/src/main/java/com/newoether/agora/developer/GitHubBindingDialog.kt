@@ -32,6 +32,7 @@ internal fun GitHubBindingDialog(git: ProjectGitHub, onClose: () -> Unit, onSave
     var code by remember { mutableStateOf<GitHubDeviceCode?>(null) }
     var repositories by remember { mutableStateOf<List<String>>(emptyList()) }
     var page by remember { mutableIntStateOf(1) }
+    var nextPage by remember { mutableStateOf<Int?>(null) }
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var signingIn by remember { mutableStateOf(false) }
@@ -42,6 +43,7 @@ internal fun GitHubBindingDialog(git: ProjectGitHub, onClose: () -> Unit, onSave
         repositories = (0 until rows.length()).map { rows.getJSONObject(it) }
             .filter { !it.optBoolean("archived") }.map { it.getString("full_name") }
         page = requestedPage
+        nextPage = result.optInt("next_page", 0).takeIf { it > requestedPage }
     }
     fun openBrowser(url: String) {
         try { uriHandler.openUri(url) }
@@ -85,7 +87,7 @@ internal fun GitHubBindingDialog(git: ProjectGitHub, onClose: () -> Unit, onSave
                     Button(enabled = !busy, onClick = { openBrowser(githubTokenTemplate(repo)) }) {
                         Text(stringResource(R.string.github_auth_template))
                     }
-                    OutlinedTextField(token, { token = it; repositories = emptyList() }, singleLine = true,
+                    OutlinedTextField(token, { token = it; repositories = emptyList(); page = 1; nextPage = null }, singleLine = true,
                         enabled = !busy, visualTransformation = PasswordVisualTransformation(), label = { Text("GitHub token") })
                 }
                 OutlinedTextField(repo, { repo = it }, singleLine = true, enabled = !busy,
@@ -108,12 +110,14 @@ internal fun GitHubBindingDialog(git: ProjectGitHub, onClose: () -> Unit, onSave
                         TextButton(enabled = !busy, onClick = { repo = name }) { Text(name) }
                     }
                 }
-                if (repositories.isNotEmpty()) Row {
-                    for (delta in listOf(-1, 1)) TextButton(enabled = !busy && (delta > 0 || page > 1),
+                if (page > 1 || nextPage != null) Row {
+                    for (delta in listOf(-1, 1)) TextButton(enabled = !busy &&
+                        (if (delta < 0) page > 1 else nextPage != null),
                         onClick = {
+                            val requested = if (delta < 0) page - 1 else nextPage ?: return@TextButton
                             busy = true; error = ""
                             scope.launch {
-                                try { listRepos(secret, page + delta) }
+                                try { listRepos(secret, requested) }
                                 catch (e: CancellationException) { throw e }
                                 catch (_: Exception) { error = context.getString(R.string.github_auth_failed) }
                                 finally { busy = false }

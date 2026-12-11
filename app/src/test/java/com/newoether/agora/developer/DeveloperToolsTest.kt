@@ -92,6 +92,10 @@ class DeveloperToolsTest {
             assertEquals(0, approvals)
             projectPermissions.revoke(base, id)
             assertTrue(executor.execute(call) {}.result.isError)
+            assertEquals(0, approvals) // Stale revision rejected before any approval.
+            val newFile = AuthorizedToolCall(RunEffectIdentity(id, 1, "r", 1, "effect-1"),
+                "2", "project_write", """{"path":"b","text":"hi","expected":"new"}""", ctx, names)
+            assertTrue(executor.execute(newFile) {}.result.isError)
             assertEquals(1, approvals)
         } finally { projectPermissions.revoke(base, id) }
     }
