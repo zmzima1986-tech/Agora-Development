@@ -29,7 +29,8 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
                 return@Column
             }
             val owner = WorkspaceOwner(project.id, project.id)
-            val context = LocalContext.current.applicationContext as AgoraApplication
+            val uiContext = LocalContext.current
+            val context = uiContext.applicationContext as AgoraApplication
             val store = remember { DeveloperWorkspace(context.noBackupFilesDir, project.id) }
             val tasks by remember { context.requireContainer().conversationRepository.observeConversationTodo(project.id) }
                 .collectAsState(initial = null)
@@ -55,6 +56,8 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
             var connecting by remember { mutableStateOf(false) }
             var git by remember { mutableStateOf<WorkspaceRead<WorkspaceGit>>(WorkspaceRead.NotConnected) }
             var build by remember { mutableStateOf<WorkspaceRead<WorkspaceBuild>>(WorkspaceRead.NotConnected) }
+            var downloading by remember { mutableStateOf(false) }
+            var artifactError by remember { mutableStateOf<String?>(null) }
             suspend fun loadGit() {
                 git = WorkspaceRead.Loading
                 git = try {
@@ -78,8 +81,14 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
                             else -> WorkspaceRunStatus.UNKNOWN
                         }
                     }
+                    val artifacts = if (status == WorkspaceRunStatus.SUCCEEDED && run != null) {
+                        val rows = org.json.JSONObject(github.perform("artifacts",
+                            options = GitHubOptions(runId = run.getLong("id")))).getJSONArray("artifacts")
+                        (0 until rows.length()).map { rows.getJSONObject(it) }.filter { !it.optBoolean("expired") }
+                            .map { WorkspaceArtifact(it.getLong("id").toString(), it.getString("name")) }
+                    } else emptyList()
                     WorkspaceRead.Ready(WorkspaceBuild(run?.getLong("id")?.toString(), status,
-                        run?.let { listOf(WorkspaceOutput(WorkspaceOutputKind.INFO, it.getString("head_sha"))) }.orEmpty()))
+                        run?.let { listOf(WorkspaceOutput(WorkspaceOutputKind.INFO, it.getString("head_sha"))) }.orEmpty(), artifacts))
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) { WorkspaceRead.Failed(e.message.orEmpty()) }
             }
@@ -90,9 +99,9 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
             val loaded by vm.loadedMessagesConversationId.collectAsState()
             val agentOutput = remember(messages, loaded, project.id) {
                 if (loaded != project.id) emptyList() else messages.takeLast(80).flatMap { message ->
-                    val segments = message.segments.orEmpty().filter { it.toolName == "project_command" }
+                    val segments = message.segments.orEmpty().filter { it.toolName in setOf("project_command", "project_shell") }
                     val calls = if (segments.isNotEmpty()) segments.map { it.toolResult } else
-                        listOfNotNull(message.toolCall?.takeIf { it.toolName == "project_command" }?.result)
+                        listOfNotNull(message.toolCall?.takeIf { it.toolName in setOf("project_command", "project_shell") }?.result)
                     calls.filterNotNull().map { WorkspaceOutput(WorkspaceOutputKind.INFO, it.takeLast(8192)) }
                 }.takeLast(16)
             }
@@ -107,6 +116,40 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
                     })
                 }) } ?: WorkspaceRead.Loading)
             val actions = WorkspaceActions(connectGitHub = { if (it == owner) connecting = true },
+                openArtifact = { target, run, artifact ->
+                    if (target == owner && !downloading && vm.currentConversationId.value == project.id) {
+                        downloading = true
+                        scope.launch {
+                            try {
+                                val runId = run.toLong()
+                                val artifactId = artifact.toLong()
+                                val bound = org.json.JSONObject(github.perform("repository"))
+                                github.perform("download_apk", expectedId = bound.getLong("id"),
+                                    options = GitHubOptions(runId = runId, artifactId = artifactId))
+                                if (vm.currentConversationId.value != project.id) return@launch
+                                val apk = github.downloadedApk(runId, artifactId)
+                                val shared = withContext(Dispatchers.IO) {
+                                    val dir = java.io.File(context.cacheDir, "shared")
+                                    check(dir.mkdirs() || dir.isDirectory)
+                                    val file = java.io.File.createTempFile("agora-build-", ".apk", dir)
+                                    try { apk.copyTo(file, overwrite = true); file }
+                                    catch (e: Exception) { file.delete(); throw e }
+                                }
+                                val uri = androidx.core.content.FileProvider.getUriForFile(context,
+                                    "${context.packageName}.fileprovider", shared)
+                                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "application/vnd.android.package-archive"
+                                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                    clipData = android.content.ClipData.newRawUri("APK", uri)
+                                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                uiContext.startActivity(android.content.Intent.createChooser(send, null))
+                            } catch (e: CancellationException) { throw e }
+                            catch (e: Exception) { artifactError = e.message ?: "APK download failed" }
+                            finally { downloading = false }
+                        }
+                    }
+                },
                 refresh = { target, tab -> if (target == owner) {
                     when (tab) {
                         WorkspaceTab.GITHUB -> scope.launch { loadGit() }
@@ -133,8 +176,11 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
                             val updates = kotlinx.coroutines.channels.Channel<String>(16)
                             val reader = launch { for (chunk in updates) live = (live + chunk).takeLast(8192) }
                             try {
-                                val result = runProjectCommand(context.noBackupFilesDir, project.id, command,
-                                    context.requireContainer().sandboxManagerFactory?.create()) { updates.trySend(it) }
+                                val manager = context.requireContainer().sandboxManagerFactory?.create()
+                                val result = if (manager?.isAvailableSync() == true) {
+                                    validateProjectShell(command, 120_000)
+                                    manager.executeProjectShell(project.id, command, 120_000) { updates.trySend(it) }
+                                } else runProjectCommand(context.noBackupFilesDir, project.id, command, manager) { updates.trySend(it) }
                                 output += WorkspaceOutput(if (result.exitCode == 0) WorkspaceOutputKind.STDOUT else WorkspaceOutputKind.STDERR,
                                     listOf(result.stdout, result.stderr, "exit ${result.exitCode}").filter { it.isNotBlank() }.joinToString("\n"))
                             } catch (e: CancellationException) { throw e }
@@ -144,6 +190,11 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
                         true
                     }
                 })
+            if (downloading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            artifactError?.let { error ->
+                AlertDialog(onDismissRequest = { artifactError = null }, text = { Text(error) },
+                    confirmButton = { TextButton(onClick = { artifactError = null }) { Text("OK") } })
+            }
             DeveloperWorkspaceScreen(owner, snapshot, actions, back)
             editor?.let { path -> ProjectEditor(store, path, false, { editor = null }, { editor = null; refresh++ }) }
         }

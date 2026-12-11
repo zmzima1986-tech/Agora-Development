@@ -11,7 +11,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** Device-private binding. Only explicit UI entry may supply a credential or change this binding. */
-internal class ProjectGitHub(base: File, id: String) {
+internal class ProjectGitHub(private val base: File, private val id: String) {
     init { require(isDeveloperProject(id)) }
     private val file = File(base, "developer-github/$id.json")
     private val slug = Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")
@@ -69,6 +69,19 @@ internal class ProjectGitHub(base: File, id: String) {
             }
             "branches", "workflows", "runs", "jobs", "artifacts", "logs", "remote_read" ->
                 api.inspect(repo, action, options).toString()
+            "download_apk" -> {
+                require(expectedId == actual) { "Repository changed after approval" }
+                val runId = requireNotNull(options.runId)
+                val artifactId = requireNotNull(options.artifactId)
+                val folder = File(base, "developer-artifacts/$id")
+                val apk = kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
+                    api.downloadApk(repo, actual, runId, artifactId, folder)
+                }
+                JSONObject().put("artifact_id", artifactId).put("run_id", runId)
+                    .put("name", apk.name).put("size", apk.length())
+                    .put("sha256", ProjectApkArtifact.sha256(apk)).put("downloaded", true)
+                    .put("signature_verified", false).toString()
+            }
             "create_branch", "publish_file", "pull_request" -> {
                 require(expectedId == actual) { "Repository changed after approval" }
                 require(actual != archiveId && !repo.equals("zmzima1986-tech/Agora-Backup", true)) { "Protected archive" }
@@ -88,6 +101,14 @@ internal class ProjectGitHub(base: File, id: String) {
             }
             else -> error("Unknown GitHub operation")
         }
+    }
+
+    /** UI-only access to a downloaded file. A binding is checked before each download. */
+    fun downloadedApk(runId: Long, artifactId: Long): File {
+        require(runId > 0 && artifactId > 0)
+        val apk = File(base, "developer-artifacts/$id/build-$runId-artifact-$artifactId.apk")
+        require(apk.isFile && !java.nio.file.Files.isSymbolicLink(apk.toPath())) { "Download APK first" }
+        return apk
     }
 
     private fun request(repo: String, suffix: String, token: String, body: JSONObject? = null): JSONObject {

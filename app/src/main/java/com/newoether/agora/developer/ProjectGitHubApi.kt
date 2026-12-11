@@ -20,6 +20,7 @@ internal data class GitHubOptions(
     val message: String = "",
     val text: String = "",
     val baseBranch: String = "",
+    val artifactId: Long? = null,
 )
 
 internal fun validateNewRepositoryName(name: String): String {
@@ -216,6 +217,48 @@ internal class ProjectGitHubApi(private val token: String) {
             }
             return out.toString("UTF-8")
         } finally { c.disconnect() }
+    }
+
+    fun downloadApk(repo: String, repositoryId: Long, runId: Long, artifactId: Long, directory: java.io.File): java.io.File {
+        require(runId > 0 && artifactId > 0)
+        val root = "/repos/$repo/actions"
+        val run = JSONObject(request("$root/runs/$runId"))
+        check(run.getLong("id") == runId && run.getString("status") == "completed" &&
+            run.getString("conclusion") == "success") { "Select a successful completed build" }
+        val artifact = JSONObject(request("$root/artifacts/$artifactId"))
+        val source = artifact.getJSONObject("workflow_run")
+        check(artifact.getLong("id") == artifactId && source.getLong("id") == runId &&
+            source.getLong("repository_id") == repositoryId && !artifact.getBoolean("expired")) {
+            "Artifact does not belong to this build or has expired"
+        }
+        val size = artifact.getLong("size_in_bytes")
+        require(size in 1..ProjectApkArtifact.MAX_ARCHIVE_BYTES) { "Artifact size exceeds limit" }
+        val digest = artifact.optString("digest")
+        require(digest.matches(Regex("sha256:[0-9a-f]{64}"))) { "GitHub did not provide an artifact SHA-256 digest" }
+        check(directory.mkdirs() || directory.isDirectory)
+        check(!java.nio.file.Files.isSymbolicLink(directory.toPath())) { "Linked artifact directory" }
+        check(directory.usableSpace >= size + ProjectApkArtifact.MAX_APK_BYTES) { "Not enough free storage" }
+        val stage = java.io.File.createTempFile("artifact-", ".zip", directory)
+        try {
+            val api = connection(URL("https://api.github.com$root/artifacts/$artifactId/zip"), true)
+            try {
+                check(api.responseCode == 302) { "GitHub artifact download HTTP ${api.responseCode}" }
+                val destination = URL(requireNotNull(api.getHeaderField("Location")) { "Missing artifact location" })
+                check(safeGitHubDownload(destination)) { "Unrecognized GitHub artifact download host" }
+                val download = connection(destination, false)
+                try {
+                    check(download.responseCode in 200..299) { "Artifact download failed" }
+                    val actual = download.inputStream.use { input ->
+                        stage.outputStream().use { output -> ProjectApkArtifact.copyBounded(input, output, size) }
+                    }
+                    check(actual == size) { "Artifact size mismatch" }
+                } finally { download.disconnect() }
+            } finally { api.disconnect() }
+            check(ProjectApkArtifact.sha256(stage) == digest.removePrefix("sha256:")) { "Artifact checksum mismatch" }
+            val result = java.io.File(directory, "build-$runId-artifact-$artifactId.apk")
+            ProjectApkArtifact.extract(stage, result)
+            return result
+        } finally { stage.delete() }
     }
 
     private fun logPage(path: String, offset: Int): JSONObject {
