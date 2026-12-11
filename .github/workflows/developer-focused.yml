@@ -2,7 +2,7 @@ name: Developer focused checks
 
 on:
   push:
-    branches: ["work/**", "!work/astra-git", "!work/astra-terminal"]
+    branches: ["work/**", "!work/astra-git", "!work/astra-terminal", "!work/astra-autonomy"]
   workflow_dispatch:
 
 permissions:
