@@ -3,8 +3,13 @@ package com.newoether.agora.developer
 internal object ProjectAndroidBuild {
     private val assembleTask = Regex("(?::(?:[A-Za-z0-9_][A-Za-z0-9_.-]*:)*|)assemble(?:[A-Z][A-Za-z0-9_]*)?")
 
-    fun assemble(task: String): String {
+    fun validateTask(task: String): String {
         require(task.length in 1..160 && assembleTask.matches(task)) { "Expected a Gradle assemble task, e.g. :app:assembleDebug" }
+        return task
+    }
+
+    fun assemble(task: String): String {
+        validateTask(task)
         return """set -eu
             |test -f ./gradlew || { echo 'Missing Gradle wrapper' >&2; exit 2; }
             |exec sh ./gradlew --no-daemon --console=plain '$task'

@@ -31,3 +31,7 @@
 ### Привязка ответа dispatch к запуску
 
 Изменены ProjectGitHub.kt и DeveloperTools.kt. Для запроса dispatch явно выбрана версия REST 2026-03-10 с ответом workflow_run_id. Агент получает фактический ID запуска; ответ без ID требует сверки, повторная отправка команды не выполняется. Контракт проверен по https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event . Сетевой запуск сборки не выполнялся. Далее — локальная подготовка минимального workflow в пользовательском Android-проекте.
+
+### Подготовка сборки в новом Android-репозитории
+
+Добавлен ProjectAndroidWorkflow.kt, изменены ProjectAndroidBuild.kt и DeveloperTools.kt. prepare_workflow формирует новый локальный .github/workflows/agora-android-apk.yml под выбранную рабочую ветку привязанного репозитория, Gradle-задачу, JDK и один путь APK. Владелец видит весь YAML. Инструмент исключает архив и default branch, не заменяет существующий файл. Для выполнения нужны Gradle wrapper, совместимый проект и права публикации workflow. После разрешённого push модель должна наблюдать push-запуск по SHA. Для ручного dispatch workflow должен существовать в основной ветке. Workflow разработки Agora не запускался. Далее — сократить ответы терминала и отделить повторную сборку исправленного исходника от повтора неизменённого эффекта.
