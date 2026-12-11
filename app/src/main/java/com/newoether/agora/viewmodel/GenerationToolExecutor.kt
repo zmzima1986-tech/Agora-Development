@@ -375,7 +375,7 @@ internal fun finalToolState(result: ToolExecutionResult, originalToolName: Strin
     val resultObject = runCatching {
         Json.parseToJsonElement(protocol.orEmpty()).jsonObject
     }.getOrNull()
-    val projectJob = toolName == "project_terminal"
+    val projectJob = toolName == "project_terminal" || (toolName == "project_android" && resultObject?.containsKey("job_id") == true)
     val jobTool = projectJob || toolName in setOf("shell_exec", "shell_job_get", "shell_job_wait", "shell_job_stop")
     val payload = if (jobTool) resultObject?.get("result") as? JsonObject ?: resultObject else resultObject
     val errorCode = (payload?.get("error") as? JsonPrimitive)?.contentOrNull
