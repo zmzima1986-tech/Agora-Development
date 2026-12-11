@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_title">GitHub Codespaces</string>
+    <string name="project_codespaces_warning">Cần gh và OpenSSH trong Linux, đã đăng nhập cùng tài khoản GitHub cá nhân. Linux dùng chung không được cách ly; lệnh có thể truy cập thông tin xác thực CLI. Kết nối có thể khởi động máy đám mây tính phí; đóng terminal không dừng máy.</string>
+    <string name="project_codespaces_browser">Mở Codespaces trên GitHub</string>
+    <string name="project_codespaces_list">Liệt kê Codespaces</string>
+    <string name="project_codespaces_connect">Kết nối terminal SSH</string>
+    <string name="project_codespaces_failed">Không thể kết nối. Kiểm tra GitHub CLI, tài khoản, quyền kho, SSH và mạng.</string>
+</resources>

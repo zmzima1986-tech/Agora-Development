@@ -196,3 +196,7 @@ Implement POST /user/repos using an installation token only when installation ac
 ## ANSI terminal screen
 
 Added bounded ANSI screen projection for PTY jobs (primary/alternate buffers, cursor, scroll regions, insert/delete/erase, common VT controls, SGR 16/256/RGB colors, basic wide/combining characters). Dedicated Compose view replays retained UTF-8 output by absolute byte offsets, then follows new output, marks truncation, and preserves raw journal mode. Added escape/tab/arrows/backspace/enter controls and live resize. TERM=ansi, not xterm. Not a complete ANSI/VT emulator: no DSR/DA response handling, mouse, full grapheme or resize-history replay; no claims of full compatibility. No test, build or CI run.
+
+## Codespaces remote PTY
+
+User-facing Codespaces selector uses official GitHub CLI list/view and gh codespace ssh in existing project PTY (https://cli.github.com/manual/gh_codespace_list; https://cli.github.com/manual/gh_codespace_ssh). Explicit selection, account ID and repository ID verification through gh api, fresh view and binding checks. SSH prompts/host verification retained; no private Agora credentials handed to Linux. Browser fallback. Requires a guest-installed gh/OpenSSH, separate already-authorized personal CLI account with Codespaces permission, and SSH-capable Codespace; not automatically configured, cannot guarantee guest credential isolation, SSH may consume paid quota, disconnect does not stop cloud VM. UI-owned terminal only; remote agent tool and automatic Codespace creation not implemented. No CI, compilation or tests run.

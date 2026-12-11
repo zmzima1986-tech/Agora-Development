@@ -62,7 +62,8 @@ internal data class TerminalLog(val text: String, val start: Long, val next: Lon
 
 /** A view of the process-shared sandbox job store. No process or transcript is owned by Compose. */
 @Composable
-internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, refresh: Int, isCurrent: () -> Boolean) {
+internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, refresh: Int,
+    github: ProjectGitHub? = null, isCurrent: () -> Boolean) {
     if (manager == null) {
         Text(stringResource(R.string.project_terminal_unavailable))
         return
@@ -89,6 +90,7 @@ internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, ref
     var resizeOpen by remember(project, selected) { mutableStateOf(false) }
     var rows by remember(project, selected) { mutableStateOf("24") }
     var cols by remember(project, selected) { mutableStateOf("80") }
+    var codespacesOpen by remember(project) { mutableStateOf(false) }
     var ansi by rememberSaveable(project, selected) { mutableStateOf(true) }
     var screenRows by remember(project, selected) { mutableIntStateOf(24) }
     var screenCols by remember(project, selected) { mutableIntStateOf(80) }
@@ -270,6 +272,10 @@ internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, ref
                     }) { Text("OK") } })
         }
         if (job?.active != true) {
+            if (github != null) OutlinedButton(onClick = { if (current()) codespacesOpen = true },
+                enabled = available && !busy, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.project_codespaces_title))
+            }
             OutlinedTextField(command, { if (it.length <= 8192) command = it },
                 label = { Text(stringResource(R.string.agora_ws_command)) }, modifier = Modifier.fillMaxWidth(), maxLines = 3)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -292,6 +298,11 @@ internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, ref
                 }
             }, enabled = available && !busy && command.isNotBlank() && duration != null && duration in 1..1440,
                 modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.agora_ws_run)) }
+        }
+        if (codespacesOpen && github != null) {
+            ProjectCodespacesDialog(project, github, manager, isCurrent = current,
+                onStarted = { selected = it; historyOffset = 0; codespacesOpen = false },
+                close = { codespacesOpen = false })
         }
     }
 }

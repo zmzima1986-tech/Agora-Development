@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_title">GitHub Codespaces</string>
+    <string name="project_codespaces_warning">Linux 中需要 gh 和 OpenSSH，并已登录同一个个人 GitHub 账号。共享 Linux 环境并未隔离，命令可能访问 CLI 凭据。连接可能启动计费云主机，关闭终端不会停止云主机。</string>
+    <string name="project_codespaces_browser">在 GitHub 上打开 Codespaces</string>
+    <string name="project_codespaces_list">列出 Codespaces</string>
+    <string name="project_codespaces_connect">连接 SSH 终端</string>
+    <string name="project_codespaces_failed">连接失败。请检查 GitHub CLI、账号、仓库权限、SSH 和网络。</string>
+</resources>

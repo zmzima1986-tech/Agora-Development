@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_title">GitHub Codespaces</string>
+    <string name="project_codespaces_warning">يتطلب gh وOpenSSH في Linux مع تسجيل الدخول مسبقًا إلى حساب GitHub الشخصي نفسه. بيئة Linux المشتركة غير معزولة وقد تتمكن الأوامر من الوصول إلى بيانات اعتماد CLI. قد يؤدي الاتصال إلى تشغيل جهاز سحابي مدفوع ولا يؤدي إغلاق الطرفية إلى إيقافه.</string>
+    <string name="project_codespaces_browser">فتح Codespaces على GitHub</string>
+    <string name="project_codespaces_list">عرض Codespaces</string>
+    <string name="project_codespaces_connect">اتصال طرفية SSH</string>
+    <string name="project_codespaces_failed">تعذر الاتصال. تحقق من GitHub CLI والحساب والوصول إلى المستودع وSSH والشبكة.</string>
+</resources>

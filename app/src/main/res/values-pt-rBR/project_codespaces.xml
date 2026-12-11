@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_title">GitHub Codespaces</string>
+    <string name="project_codespaces_warning">Requer gh e OpenSSH no Linux, com a mesma conta pessoal GitHub já conectada. O Linux compartilhado não é isolado; comandos podem acessar credenciais CLI. A conexão pode iniciar uma máquina cobrada; fechar o terminal não a interrompe.</string>
+    <string name="project_codespaces_browser">Abrir Codespaces no GitHub</string>
+    <string name="project_codespaces_list">Listar Codespaces</string>
+    <string name="project_codespaces_connect">Conectar terminal SSH</string>
+    <string name="project_codespaces_failed">Não foi possível conectar. Verifique GitHub CLI, conta, acesso ao repositório, SSH e rede.</string>
+</resources>

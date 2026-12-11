@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_title">GitHub Codespaces</string>
+    <string name="project_codespaces_warning">Linux에 gh 및 OpenSSH가 필요하며 같은 개인 GitHub 계정으로 로그인되어 있어야 합니다. 공유 Linux는 격리되지 않아 명령이 CLI 자격 증명에 접근할 수 있습니다. 연결하면 과금되는 클라우드 머신이 시작될 수 있으며 터미널을 닫아도 중지되지 않습니다.</string>
+    <string name="project_codespaces_browser">GitHub에서 Codespaces 열기</string>
+    <string name="project_codespaces_list">Codespaces 목록</string>
+    <string name="project_codespaces_connect">SSH 터미널 연결</string>
+    <string name="project_codespaces_failed">연결할 수 없습니다. GitHub CLI, 계정, 저장소 접근, SSH 및 네트워크를 확인하세요.</string>
+</resources>

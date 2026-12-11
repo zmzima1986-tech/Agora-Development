@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_title">GitHub Codespaces</string>
+    <string name="project_codespaces_warning">В Linux нужны gh и OpenSSH с уже подключённым личным аккаунтом GitHub. Общая среда Linux не изолирована: ключи CLI могут быть доступны командам. Подключение может запустить платную облачную машину; закрытие терминала не останавливает её.</string>
+    <string name="project_codespaces_browser">Открыть Codespaces на GitHub</string>
+    <string name="project_codespaces_list">Показать Codespaces</string>
+    <string name="project_codespaces_connect">Подключить SSH-терминал</string>
+    <string name="project_codespaces_failed">Не удалось подключиться. Проверьте GitHub CLI, аккаунт, доступ к репозиторию, SSH и сеть.</string>
+</resources>

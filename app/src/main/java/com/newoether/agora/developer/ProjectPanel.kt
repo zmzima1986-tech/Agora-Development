@@ -168,7 +168,7 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
             val factory = context.requireContainer().sandboxManagerFactory
             val manager = remember(factory) { factory?.takeIf { it.isAvailable() }?.create() }
             DeveloperWorkspaceScreen(owner, snapshot, actions, back, terminalContent = {
-                ProjectTerminalPanel(project.id, manager, refresh,
+                ProjectTerminalPanel(project.id, manager, refresh, github = github,
                     isCurrent = { vm.currentConversationId.value == project.id })
             }, permissionContent = {
                 ProjectPermissionsControl(context.noBackupFilesDir, project.id, github,

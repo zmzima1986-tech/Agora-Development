@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_codespaces_title">GitHub Codespaces</string>
+    <string name="project_codespaces_warning">Linux に gh と OpenSSH が必要です。同じ個人 GitHub アカウントでログイン済みである必要があります。共有 Linux は分離されておらず、CLI 認証情報にコマンドがアクセスできる場合があります。接続で課金対象のクラウドマシンが起動する場合があり、端末を閉じても停止しません。</string>
+    <string name="project_codespaces_browser">GitHub で Codespaces を開く</string>
+    <string name="project_codespaces_list">Codespaces 一覧</string>
+    <string name="project_codespaces_connect">SSH 端末に接続</string>
+    <string name="project_codespaces_failed">接続できません。GitHub CLI、アカウント、リポジトリ権限、SSH、ネットワークを確認してください。</string>
+</resources>
