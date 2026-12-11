@@ -338,7 +338,7 @@ class GenerationManager(
                 val calls = completedToolCalls.values.toList()
                 completedToolCalls.clear()
                 output.currentStatus = MessageStatus.TOOL_CALLING
-                task?.beforeBatch()
+                task?.beforeBatch(calls)
                 val outcome = toolBatchEffects.execute(
                     request = AuthorizedToolBatchRequest(
                         effect = batchEffect,
@@ -550,7 +550,7 @@ class GenerationManager(
                     // Refused rounds stay in memory: they are protocol filler for this request
                     // only and must never become history after the Compact boundary.
                     if (!rejectToolCalls) {
-                        task?.staging(round.lastResultId)
+                        task?.staging(round.lastResultId, tcds)
                         conversations.appendToolRoundToRun(
                             messages = round.entities,
                             expectedPass = commitIdentity.pass,
@@ -583,6 +583,7 @@ class GenerationManager(
                     if (toolRound >= MAX_REFUSED_TOOL_ROUNDS) break
                 } else {
                 toolExecutor.acknowledgeCommittedShellJobs(tcds, ctx)
+                task?.requireActive()
                 val boundaryDecision = callbacks.onToolRoundPersisted()
                 if (boundaryDecision is ToolRoundBoundaryDecision.CompleteForFollowUp) {
                     endedForFollowUp = true
@@ -603,7 +604,7 @@ class GenerationManager(
 
                 if (endedForFollowUp) break
 
-                if (com.newoether.agora.developer.isDeveloperProject(conversationId) && toolRound >= 32) {
+                if (task == null && com.newoether.agora.developer.isDeveloperProject(conversationId) && toolRound >= 32) {
                     output.currentStatus = MessageStatus.ERROR
                     output.generationErrorMessage = "Developer: 32 tool rounds reached. Results saved; inspect pending jobs and send a new request to continue."
                     break

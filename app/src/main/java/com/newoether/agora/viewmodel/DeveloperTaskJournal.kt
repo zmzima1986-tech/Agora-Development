@@ -20,6 +20,10 @@ internal data class DeveloperTaskPoint(
     val inFlight: Boolean = false,
     val stagedResult: String? = null,
     val rounds: Int = 0,
+    val budgetStart: Int = 0,
+    val effects: List<String> = emptyList(),
+    val pendingKeys: List<String> = emptyList(),
+    val recent: List<String> = emptyList(),
     val reason: String = "",
 )
 
@@ -62,14 +66,16 @@ internal class DeveloperTaskRun(private val journal: DeveloperTaskJournal, priva
         check(it != null && it.run == run) { "Задача уже сменила владельца" }
         edit(it)
     }
-    suspend fun beforeBatch() = owned {
-        check(it.phase == "active" && !it.inFlight) { "Исполнение задачи приостановлено" }
-        it.copy(inFlight = true)
+    suspend fun beforeBatch(calls: List<com.newoether.agora.api.StreamEvent.ToolCallRequest>) {
+        val point = owned { it.admitBatch(calls) }
+        check(point.inFlight) { point.reason }
     }
-    suspend fun staging(id: String) = owned { check(it.inFlight); it.copy(stagedResult = id) }
-    suspend fun committed(id: String) = owned {
-        check(it.stagedResult == id)
-        it.copy(anchor = id, inFlight = false, stagedResult = null, rounds = it.rounds + 1)
+    suspend fun staging(id: String, calls: List<com.newoether.agora.model.ToolCallData>) =
+        owned { it.stageRound(id, calls) }
+    suspend fun committed(id: String) = owned { it.commitRound(id) }
+    suspend fun requireActive() {
+        val point = journal.snapshot()
+        check(point?.run == run && point.phase == "active") { point?.reason.orEmpty().ifEmpty { "Задача приостановлена" } }
     }
     suspend fun finish(status: com.newoether.agora.model.MessageStatus) = owned {
         when {
