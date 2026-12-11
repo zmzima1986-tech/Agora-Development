@@ -82,6 +82,8 @@ internal class DeveloperTools(
                 "job" to ToolProperty("string", "ID returned by start"),
                 "offset" to ToolProperty("integer", "Byte cursor for output or row offset for list"),
                 "timeout_ms" to ToolProperty("integer", "Runtime in ms, 1000..86400000, default 600000")), "action"),
+        tool("project_package", "Inspect or install one exact named dependency in the shared F-Droid Linux guest using its configured package manager. Inspect the package database after an interrupted install.",
+            mapOf("action" to ToolProperty("string", "inspect or install"), "name" to ToolProperty("string", "Exact package name")), "action", "name"),
         tool("project_shell", "Run a shell command in the current project directory inside the installed Linux PRoot guest. Requires manual approval unless the user enabled autonomous commands for this project. PRoot is not a security sandbox; use trusted commands only. No GitHub token is passed to the shell. Returns output and exit code.",
             mapOf("command" to ToolProperty("string", "Shell command or script"),
                 "timeout_ms" to ToolProperty("integer", "Deadline 1000 to 120000 ms, default 30000")), "command"),
@@ -459,6 +461,36 @@ internal class DeveloperTools(
             currentCoroutineContext().ensureActive()
             requireWorkspaceEnabled()
             return client.perform(action, ref, bound.getLong("id"), options.copy(branch = ref, sha = sha), authorization = guard)
+        }
+        if (name == "project_package") {
+            val manager = requireNotNull(sandbox) { "F-Droid Linux required" }
+            check(manager.isAvailableSync()) { "Install F-Droid Linux first" }
+            val action = args.getValue("action").jsonPrimitive.content
+            val pkg = args.getValue("name").jsonPrimitive.content
+            require(pkg.matches(Regex("[a-z0-9][a-z0-9+.-]{0,95}"))) { "Expected one plain package name" }
+            val guest = manager.distribution.value
+            if (action == "install") {
+                val guard = localGuard(id, ProjectPermissionAction.SHELL)
+                if (guard == null) check(approveCommand(id, "Установить $pkg в общий Linux (${guest.displayName})?")) {
+                    "User declined installation"
+                }
+                val job = currentCoroutineContext()
+                val ok = manager.installProjectPackage(pkg, guest, {
+                    job.ensureActive()
+                    requireWorkspaceEnabled()
+                    guard?.invoke()
+                }) { output?.invoke(it + "\n") }
+                check(ok) { "Package manager did not confirm installation. Inspect installed packages before retrying." }
+            } else require(action == "inspect") { "Unknown package action" }
+            val installed = manager.apkList().firstOrNull { it.name == pkg }
+            check(manager.distribution.value == guest && manager.isAvailableSync()) { "Linux distribution changed" }
+            if (action == "install") check(installed != null) { "Package database did not confirm installation" }
+            return buildJsonObject {
+                put("distribution", guest.id)
+                put("name", pkg)
+                put("found_in_database", installed != null)
+                installed?.let { put("version", it.version) }
+            }.toString()
         }
         if (name == "project_shell" || android == "environment") {
             val command = if (android == "environment") ProjectAndroidBuild.inDirectory(directory, ProjectAndroidBuild.environment) else args.getValue("command").jsonPrimitive.content

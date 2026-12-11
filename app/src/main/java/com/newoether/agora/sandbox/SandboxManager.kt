@@ -173,6 +173,11 @@ interface SandboxManager {
     /** Install using the selected distribution's package manager. */
     suspend fun apkInstall(packageName: String, onProgress: (String) -> Unit = {}): Boolean
 
+    /** Recheck the approved guest and the current project grant under its package mutation lock. */
+    suspend fun installProjectPackage(packageName: String, expected: SandboxDistribution,
+        authorize: () -> Unit, onProgress: (String) -> Unit): Boolean =
+        throw UnsupportedOperationException("Project packages require F-Droid Linux")
+
     /** Upgrade all installed packages to latest repo versions. Returns upgrade count. */
     suspend fun apkUpgrade(onProgress: (String) -> Unit = {}): Int
 

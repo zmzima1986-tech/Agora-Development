@@ -34,6 +34,7 @@ private fun operation(name: String, args: String): Operation {
                 "git rev-parse HEAD", "git branch --show-current", "git --version", "bash --version", "python3 --version") ||
                 listOf("ls ", "wc ", "sha256sum ").any(command::startsWith)
         }
+        "project_package" -> action == "inspect"
         "project_android" -> action in setOf("environment", "inspect_apk")
         "project_terminal" -> action in setOf("list", "status", "output", "wait", "tail")
         "project_github" -> action in setOf("account", "repositories", "repository", "branches", "branch_tip",
