@@ -605,9 +605,11 @@ class GenerationManager(
 
                 if (endedForFollowUp) break
 
-                // A send queued mid-generation starts a fresh Run at this round boundary.
-                // Its committed tool/results stay in history; the drain persists separate FIFO
-                // messages in one fresh Run that continues from those durable results.
+                if (com.newoether.agora.developer.isDeveloperProject(conversationId) && toolRound >= 32) {
+                    output.currentStatus = MessageStatus.ERROR
+                    output.generationErrorMessage = "Developer: 32 tool rounds reached. Results saved; inspect pending jobs and send a new request to continue."
+                    break
+                }
                 if (callbacks.hasQueuedSends()) {
                     endedAtGuidanceBoundary = true
                     break
@@ -633,9 +635,6 @@ class GenerationManager(
                 output.thoughtTiming.finishCurrent()
                 output.currentStatus = statusAfterThoughtPhaseFinished(output.currentStatus)
                 if (output.currentStatus != MessageStatus.ERROR) executeAcceptedToolBatch()
-                // Publish the round's final UI state immediately. The next loop boundary or the
-                // terminal transaction supplies durability, so blocking here would only duplicate
-                // I/O and visibly delay the transition out of generating.
                 publishStreamUpdate()
             }
 

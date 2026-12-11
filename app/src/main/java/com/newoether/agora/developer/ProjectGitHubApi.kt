@@ -65,6 +65,8 @@ internal fun safeGitHubDownload(url: URL): Boolean {
 /** Only fixed GitHub REST paths are constructed here. Credentials never enter tool results. */
 internal class ProjectGitHubApi(private val token: String) {
     private val pageSize = 20
+    private val RUN_FIELDS = listOf("id", "workflow_id", "name", "event", "status", "conclusion",
+        "head_sha", "head_branch", "html_url", "created_at", "run_attempt")
 
     private fun pageQuery(page: Int): String {
         require(page in 1..10000) { "Invalid page" }
@@ -104,8 +106,24 @@ internal class ProjectGitHubApi(private val token: String) {
                 "branches", listOf("name", "protected", "commit"))
             "workflows" -> paginated(JSONObject(request("$root/actions/workflows?$query")).getJSONArray("workflows"),
                 options.page, "workflows", listOf("id", "name", "path", "state"))
-            "runs" -> paginated(JSONObject(request("$root/actions/runs?$query")).getJSONArray("workflow_runs"),
-                options.page, "runs", listOf("id", "name", "status", "conclusion", "head_sha", "head_branch", "html_url"))
+            "runs" -> {
+                val workflowPath = options.workflowId?.let { "/workflows/${positive(it)}" }.orEmpty()
+                val filters = buildString {
+                    if (options.branch.isNotBlank()) append("&branch=" + java.net.URLEncoder.encode(validateGitHubBranch(options.branch), "UTF-8"))
+                    if (options.sha.isNotBlank()) append("&head_sha=" + validateGitHubSha(options.sha))
+                }
+                paginated(JSONObject(request("$root/actions$workflowPath/runs?$query$filters")).getJSONArray("workflow_runs"),
+                    options.page, "runs", RUN_FIELDS)
+            }
+            "run" -> {
+                val id = positive(options.runId)
+                val row = JSONObject(request("$root/actions/runs/$id"))
+                require(row.getLong("id") == id)
+                require(options.sha.isBlank() || row.getString("head_sha") == validateGitHubSha(options.sha)) { "Build commit mismatch" }
+                require(options.branch.isBlank() || row.getString("head_branch") == validateGitHubBranch(options.branch)) { "Build branch mismatch" }
+                require(options.workflowId == null || row.getLong("workflow_id") == positive(options.workflowId)) { "Workflow mismatch" }
+                JSONObject().apply { for (key in RUN_FIELDS) put(key, row.opt(key)) }
+            }
             "jobs" -> {
                 val id = positive(options.runId)
                 val items = JSONObject(request("$root/actions/runs/$id/jobs?$query")).getJSONArray("jobs")
@@ -244,10 +262,12 @@ internal class ProjectGitHubApi(private val token: String) {
             .put("git_history", false).put("submodules_included", false)
     }
 
-    fun downloadApk(repo: String, repositoryId: Long, runId: Long, artifactId: Long, directory: java.io.File): java.io.File {
+    fun downloadApk(repo: String, repositoryId: Long, runId: Long, artifactId: Long,
+        directory: java.io.File, expectedSha: String = ""): java.io.File {
         require(runId > 0 && artifactId > 0)
         val root = "/repos/$repo/actions"
         val run = JSONObject(request("$root/runs/$runId"))
+        require(expectedSha.isBlank() || run.getString("head_sha") == validateGitHubSha(expectedSha)) { "Build commit mismatch" }
         check(run.getLong("id") == runId && run.getString("status") == "completed" &&
             run.getString("conclusion") == "success") { "Select a successful completed build" }
         val artifact = JSONObject(request("$root/artifacts/$artifactId"))

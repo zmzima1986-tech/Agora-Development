@@ -99,7 +99,7 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
                 }
                 JSONObject().put("runs", result).toString()
             }
-            "branches", "workflows", "runs", "jobs", "artifacts", "logs", "remote_read" ->
+            "branches", "workflows", "runs", "run", "jobs", "artifacts", "logs", "remote_read" ->
                 api.inspect(repo, action, options).toString()
             "push" -> {
                 require(expectedId == actual && actual != archiveId && !repo.equals("zmzima1986-tech/Agora-Backup", true))
@@ -136,7 +136,7 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
                 val artifactId = requireNotNull(options.artifactId)
                 val folder = File(base, "developer-artifacts/$id")
                 val apk = kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
-                    api.downloadApk(repo, actual, runId, artifactId, folder)
+                    api.downloadApk(repo, actual, runId, artifactId, folder, options.sha)
                 }
                 JSONObject().put("artifact_id", artifactId).put("run_id", runId)
                     .put("name", apk.name).put("size", apk.length())
@@ -155,8 +155,18 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
                 require(branch.matches(Regex("[A-Za-z0-9][A-Za-z0-9_./-]{0,160}")) && ".." !in branch)
                 require(branch != meta.getString("default_branch")) { "Choose a development branch" }
                 val workflow = options.workflowId?.also { require(it > 0) }?.toString() ?: "build.yml"
-                val accepted = request(repo, "/actions/workflows/$workflow/dispatches", token, JSONObject().put("ref", branch))
-                JSONObject().put("accepted", true).put("branch", branch).apply {
+                val ref = validateGitHubBranch(branch)
+                val approvedSha = if (options.sha.isNotBlank()) validateGitHubSha(options.sha) else null
+                val tip = request(repo, "/git/ref/heads/$ref", token)
+                require(tip.getString("ref") == "refs/heads/$ref")
+                val objectTip = tip.getJSONObject("object")
+                require(objectTip.getString("type") == "commit")
+                val sha = validateGitHubSha(objectTip.getString("sha"))
+                require(approvedSha == null || approvedSha == sha) { "Remote branch moved before dispatch" }
+                revalidateGitBinding(protectDefault = true)
+                val accepted = request(repo, "/actions/workflows/$workflow/dispatches", token, JSONObject().put("ref", ref))
+                JSONObject().put("accepted", true).put("branch", ref).put("requested_sha", sha)
+                    .put("workflow", workflow).put("status", "requested").apply {
                     if (accepted.has("workflow_run_id")) put("run_id", accepted.getLong("workflow_run_id"))
                 }.toString()
             }

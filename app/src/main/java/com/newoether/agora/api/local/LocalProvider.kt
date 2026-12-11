@@ -150,6 +150,13 @@ class LocalProvider(
             return@runChat
         }
         if (requiresToolCapableTemplate && !template.supportsTools) {
+            if (templateTools.any { it.name.startsWith("project_") }) {
+                settings.markLocalToolIncapableTemplate(config.modelId)
+                emit(StreamEvent.Error(GenerationError.LocalModel(
+                    "Developer requires a local GGUF chat template with tool calling. Select a compatible model or disconnect the workspace."
+                )))
+                return@runChat
+            }
             if (historyNeedsTools) {
                 emit(StreamEvent.Error(GenerationError.LocalModel(
                     "The local model chat template does not support tool calling."

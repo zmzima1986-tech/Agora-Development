@@ -379,7 +379,8 @@ internal fun finalToolState(result: ToolExecutionResult, originalToolName: Strin
     val resultObject = runCatching {
         Json.parseToJsonElement(protocol.orEmpty()).jsonObject
     }.getOrNull()
-    val jobTool = toolName in setOf("shell_exec", "shell_job_get", "shell_job_wait", "shell_job_stop")
+    val projectJob = toolName == "project_terminal"
+    val jobTool = projectJob || toolName in setOf("shell_exec", "shell_job_get", "shell_job_wait", "shell_job_stop")
     val payload = if (jobTool) resultObject?.get("result") as? JsonObject ?: resultObject else resultObject
     val errorCode = (payload?.get("error") as? JsonPrimitive)?.contentOrNull
         ?: (resultObject?.get("error") as? JsonPrimitive)?.contentOrNull
@@ -393,12 +394,24 @@ internal fun finalToolState(result: ToolExecutionResult, originalToolName: Strin
         return ToolExecutionStates.EMPTY
     }
     val jobState = if (jobTool) (payload?.get("state") as? JsonPrimitive)?.content?.lowercase() else null
-    if (jobState == "stopped" || jobState == "interrupted") return ToolExecutionStates.STOPPED
+    if (jobState in setOf("stopped", "interrupted", "cancelled")) return ToolExecutionStates.STOPPED
+    if (projectJob && jobState == "failed") return ToolExecutionStates.FAILED
+    if (toolName == "project_github") {
+        val status = (resultObject?.get("status") as? JsonPrimitive)?.contentOrNull
+        val conclusion = (resultObject?.get("conclusion") as? JsonPrimitive)?.contentOrNull
+        if ((resultObject?.get("accepted") as? JsonPrimitive)?.content == "true" ||
+            status in setOf("queued", "in_progress", "requested", "waiting", "pending")) {
+            return ToolExecutionStates.BACKGROUND_RUNNING
+        }
+        if (status == "completed" && conclusion != "success") {
+            return if (conclusion == "cancelled") ToolExecutionStates.STOPPED else ToolExecutionStates.FAILED
+        }
+    }
     val isBackground = (resultObject?.get("background") as? JsonPrimitive)
         ?.content
         ?.toBooleanStrictOrNull() == true ||
         (
-            jobState in setOf("running", "stopping", "settling") &&
+            jobState in setOf("queued", "running", "stopping", "settling") &&
                 (payload?.get("job_id") ?: resultObject?.get("job_id")) != null
             )
     return if (isBackground) ToolExecutionStates.BACKGROUND_RUNNING
