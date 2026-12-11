@@ -69,6 +69,12 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
             }
             "branches", "workflows", "runs", "jobs", "artifacts", "logs", "remote_read" ->
                 api.inspect(repo, action, options).toString()
+            "pull" -> {
+                require(expectedId == actual && actual != archiveId && !repo.equals("zmzima1986-tech/Agora-Backup", true))
+                require(options.branch != meta.getString("default_branch")) { "Choose a development branch" }
+                ProjectGitTransfer(base, id, requireNotNull(sandbox) { "F-Droid Linux required" }, repo, token)
+                    .pull(options.branch, options.localHead, options.sha).toString()
+            }
             "clone" -> {
                 require(expectedId == actual) { "Repository changed after approval" }
                 ProjectGitTransfer(base, id, requireNotNull(sandbox) { "F-Droid Linux required" }, repo, token)

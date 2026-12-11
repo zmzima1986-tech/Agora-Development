@@ -47,6 +47,39 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
         g() { git -c core.hooksPath=/dev/null -c core.fsmonitor=false -c submodule.recurse=false "${'$'}@"; }
     """.trimIndent()
 
+    private fun localGuard(branch: String, head: String) = """
+        $setup
+        test -d .git && test ! -L .git
+        export GIT_DIR=.git GIT_WORK_TREE=.
+        test "$(g config --local --get-all remote.origin.url)" = '$url'
+        test "$(g symbolic-ref HEAD)" = 'refs/heads/$branch'
+        test "$(g rev-parse HEAD)" = '$head'
+        for state in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-apply rebase-merge sequencer index.lock; do
+            test ! -e ".git/${'$'}state"
+        done
+        test ! -e .git/info/grafts && test ! -e .git/shallow
+    """.trimIndent()
+
+    suspend fun pull(branchName: String, localHead: String, remoteHead: String): JSONObject = staged { stage ->
+        val branch = validateGitHubBranch(branchName)
+        val old = validateGitHubSha(localHead)
+        val new = validateGitHubSha(remoteHead)
+        runInterruptible(Dispatchers.IO) { wire.fetch(branch, new, File(stage, "incoming.pack")) }
+        currentCoroutineContext().ensureActive()
+        val script = """
+            ${localGuard(branch, old)}
+            test -z "$(g status --porcelain --untracked-files=all --ignore-submodules=none)"
+            g index-pack --stdin --strict < /mnt/agora-wire/incoming.pack
+            g merge-base --is-ancestor '$old' '$new'
+            g -c merge.autoStash=false merge --ff-only --no-overwrite-ignore --no-edit '$new'
+            g update-ref 'refs/remotes/origin/$branch' '$new'
+        """.trimIndent()
+        DeveloperWorkspace(base, projectId).whileGitWrites {
+            sandbox.projectGitStep(projectId, stage, false, script)
+        }
+        JSONObject().put("action", "pull").put("branch", branch).put("head", new)
+    }
+
     suspend fun clone(branchName: String, expected: String): JSONObject = staged { stage ->
         val branch = validateGitHubBranch(branchName)
         val sha = validateGitHubSha(expected)

@@ -7,6 +7,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 internal data class GitHubOptions(
+    val localHead: String = "",
     val page: Int = 1,
     val name: String = "",
     val accountId: Long? = null,

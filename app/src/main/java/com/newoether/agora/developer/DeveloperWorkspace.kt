@@ -24,6 +24,7 @@ internal class DeveloperWorkspace(base: File, id: String) {
     companion object {
         const val MAX_BYTES = 256 * 1024
         const val PAGE_CHARS = 4096
+        private val gitWriters = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
         private val locks = Array(32) { Any() }
     }
 
@@ -43,6 +44,14 @@ internal class DeveloperWorkspace(base: File, id: String) {
     }
 
     internal fun linuxDirectory(): File = synchronized(lock) { resolve("", allowRoot = true).toFile() }
+
+    internal suspend fun <T> whileGitWrites(action: suspend () -> T): T {
+        val key = root.toString()
+        synchronized(lock) { check(gitWriters.add(key)) { "Another Git operation is active" } }
+        try { return action() } finally { synchronized(lock) { gitWriters.remove(key) } }
+    }
+
+    private fun requireEditable() = check(root.toString() !in gitWriters) { "Git is updating the project" }
 
     internal fun requireEmptyForClone() = synchronized(lock) {
         val dir = resolve("", allowRoot = true)
@@ -118,6 +127,7 @@ internal class DeveloperWorkspace(base: File, id: String) {
             Files.delete(archive)
             require(files > 0) { "No files in ZIP" }
             synchronized(lock) {
+                requireEditable()
                 check(Files.newDirectoryStream(root).use { !it.iterator().hasNext() }) { "Import requires an empty project" }
                 Files.move(stage, root, ATOMIC_MOVE, REPLACE_EXISTING)
             }
@@ -204,6 +214,7 @@ internal class DeveloperWorkspace(base: File, id: String) {
     }
 
     fun write(name: String, text: String, expected: String): String = synchronized(lock) {
+        requireEditable()
         val bytes = text.toByteArray()
         require(bytes.size <= MAX_BYTES && '\u0000' !in text && bytes.toString(Charsets.UTF_8) == text) {
             "Expected UTF-8 text up to 256 KiB"
