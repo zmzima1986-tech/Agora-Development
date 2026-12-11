@@ -33,17 +33,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
-/** Preserve-Context Compact refuses tool rounds without persisting them; bound the retries. */
-internal const val MAX_REFUSED_TOOL_ROUNDS = 4
-
-internal suspend fun acquireGenerationForegroundLease(
-    managedExternally: Boolean,
-    acquire: suspend () -> Boolean,
-): Boolean {
-    if (managedExternally) return false
-    return acquire()
-}
-
 class GenerationManager(
     private val app: Application,
     private val conversations: com.newoether.agora.data.repository.ConversationRepository,
@@ -158,6 +147,7 @@ class GenerationManager(
         providerInstances: Map<String, LlmProvider>,
         generationJob: kotlinx.coroutines.Job?,
         callbacks: GenerationCallbacks,
+        taskKind: String? = null,
         streamScope: StreamScope? = null,
         requestTrace: com.newoether.agora.api.HttpClient.RequestTrace? = null,
     ): GenerationExecutionResult =
@@ -190,6 +180,9 @@ class GenerationManager(
                 DebugLog.e("AgoraVM", "Failed to persist streaming checkpoint", error)
             },
         )
+        val task = taskKind?.takeIf { !config.rejectToolCalls && com.newoether.agora.developer.isDeveloperProject(conversationId) }
+            ?.let { DeveloperTaskRun(DeveloperTaskJournal(app.noBackupFilesDir, conversationId), runId, it, modelName) }
+        var taskStarted = false
         var terminalPersisted = false
         var terminalConversationVisible: Boolean? = null
         var terminalOutputText = ""
@@ -230,6 +223,8 @@ class GenerationManager(
             }
             modelRunSequence = placeholder.runSequence
             parentId = placeholder.parentId
+            val taskInput = task?.begin(parentId, modelMessageId)?.anchor
+            taskStarted = task != null
             requestTrace?.mark("generation_state_ready")
             foregroundLeaseAcquired = acquireGenerationForegroundLease(
                 managedExternally = ctx.foregroundServiceManagedExternally,
@@ -269,7 +264,7 @@ class GenerationManager(
             if (output.currentStatus != MessageStatus.ERROR) {
             val (currentPath, rawProviderConfig) = apiPathBuilder.build(
                 GenerationApiPathRequest(
-                    parentId = parentId,
+                    parentId = taskInput ?: parentId,
                     conversationId = conversationId,
                     config = config,
                     context = ctx,
@@ -343,6 +338,7 @@ class GenerationManager(
                 val calls = completedToolCalls.values.toList()
                 completedToolCalls.clear()
                 output.currentStatus = MessageStatus.TOOL_CALLING
+                task?.beforeBatch(calls)
                 val outcome = toolBatchEffects.execute(
                     request = AuthorizedToolBatchRequest(
                         effect = batchEffect,
@@ -352,6 +348,7 @@ class GenerationManager(
                         authorizedToolNames = providerConfig.tools.orEmpty()
                             .mapTo(linkedSetOf()) { it.function.name },
                         rejectionText = COMPACT_TOOL_CALL_REJECTED.takeIf { rejectToolCalls },
+                        refusalBeforeCall = task?.let { it::refusalBeforeCall },
                         // file_view_image results reuse this generation's transcription flow when
                         // image transcription is enabled for the current model.
                         toolImageTranscriber =
@@ -554,10 +551,12 @@ class GenerationManager(
                     // Refused rounds stay in memory: they are protocol filler for this request
                     // only and must never become history after the Compact boundary.
                     if (!rejectToolCalls) {
+                        task?.staging(round.lastResultId, tcds)
                         conversations.appendToolRoundToRun(
                             messages = round.entities,
                             expectedPass = commitIdentity.pass,
                         )
+                        task?.committed(round.lastResultId)
                     }
                 }
                 if (!rejectToolCalls) {
@@ -585,6 +584,7 @@ class GenerationManager(
                     if (toolRound >= MAX_REFUSED_TOOL_ROUNDS) break
                 } else {
                 toolExecutor.acknowledgeCommittedShellJobs(tcds, ctx)
+                task?.requireActive()
                 val boundaryDecision = callbacks.onToolRoundPersisted()
                 if (boundaryDecision is ToolRoundBoundaryDecision.CompleteForFollowUp) {
                     endedForFollowUp = true
@@ -605,7 +605,7 @@ class GenerationManager(
 
                 if (endedForFollowUp) break
 
-                if (com.newoether.agora.developer.isDeveloperProject(conversationId) && toolRound >= 32) {
+                if (task == null && com.newoether.agora.developer.isDeveloperProject(conversationId) && toolRound >= 32) {
                     output.currentStatus = MessageStatus.ERROR
                     output.generationErrorMessage = "Developer: 32 tool rounds reached. Results saved; inspect pending jobs and send a new request to continue."
                     break
@@ -750,6 +750,7 @@ class GenerationManager(
                         )
                         if (outcome is GenerationRunFinalizationOutcome.Settled) {
                             terminalPersisted = outcome.terminalPersisted
+                            if (terminalPersisted && taskStarted) task?.finish(output.currentStatus, endedForFollowUp)
                             // Keep the exact final snapshot as the overlay even when Room failed.
                             // It remains non-authoritative, but gives a later explicit Stop the
                             // complete content to persist instead of an older SENDING checkpoint.
@@ -792,7 +793,8 @@ class GenerationManager(
             )
         }
         GenerationExecutionResult(
-            followUpParentMessageId = followUpParentMessageId,
+            followUpParentMessageId = followUpParentMessageId.takeIf { terminalPersisted },
+            developerTask = task != null,
         )
     }
 }

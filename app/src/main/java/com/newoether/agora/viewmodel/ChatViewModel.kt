@@ -74,11 +74,7 @@ class ChatViewModel(
 
     val settings: SettingsRepository = settingsRepository
 
-    /**
-     * Conversation/message persistence behind the repository layer. CRUD, cascade-delete,
-     * branch-selection and stuck-message logic live in [ConversationRepository]; managers
-     * receive the repository (not raw DAO) for a uniform boundary.
-     */
+    /** Conversation persistence and durable recovery share the repository boundary. */
     private val convRepo: ConversationRepository = conversationRepository
     private val conversationWorkspaces = ConversationWorkspaceStore(
         conversations = conversationRepository,
@@ -359,10 +355,10 @@ class ChatViewModel(
         currentConversationId = currentConversationId,
         scope = viewModelScope,
         onConversationLoadFailed = selectionController::failConversationLoad,
+        onOwnerRecovered = { generationController.developerTasks.opened(it) },
     )
     private val renderStore: ConversationRenderStore get() = conversationUi.renderStore
 
-    /** This phone UI as a [ChatClient] of the process runtime; attached in init, detached in onCleared. */
     private val phoneClient: ChatClient = object : ChatClient {
         override val openConversationId: String? get() = currentConversationId.value
         override val renderStore: ConversationRenderStore get() = conversationUi.renderStore
@@ -620,6 +616,9 @@ class ChatViewModel(
             send = { admission, text, attachments, onAccepted ->
                 generationController.sendMessage(admission, text, attachments, onAccepted, phoneClient)
             },
+            developerControl = { id, action -> generationController.developerTasks.control(id, action) {
+                chatRuntime.generationStop.stop(it, phoneClient)
+            } },
             onAcceptedClearFailed = { _, retry ->
                 emitSnackbar(
                     message = appContext.getString(R.string.composer_clear_failed),

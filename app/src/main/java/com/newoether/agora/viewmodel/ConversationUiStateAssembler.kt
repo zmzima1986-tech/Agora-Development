@@ -81,6 +81,7 @@ internal class ConversationUiStateAssembler(
     private val scope: CoroutineScope,
     private val projectionDispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val onConversationLoadFailed: (String) -> Unit = {},
+    private val onOwnerRecovered: suspend (String) -> Unit = {},
 ) {
     val renderStore = ConversationRenderStore()
 
@@ -235,6 +236,7 @@ internal class ConversationUiStateAssembler(
 
     private suspend fun collectConversation(id: String) = coroutineScope {
         conversations.recoverOpenedConversationFamily(id, executionCoordinator)
+        launch { onOwnerRecovered(id) }
         val state = registry.getOrCreate(id)
 
         val conversation = conversations.getConversation(id)

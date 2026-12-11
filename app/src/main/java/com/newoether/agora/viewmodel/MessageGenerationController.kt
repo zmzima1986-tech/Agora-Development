@@ -120,6 +120,8 @@ internal class MessageGenerationController(
             )
         },
     )
+    internal val developerTasks by lazy { DeveloperTaskRecovery(appContext.noBackupFilesDir, convRepo, registry,
+        requestBuilder, standardContinuationLauncher, onSnackbar) }
     private val compactController = ConversationCompactController(
         conversations = convRepo,
         operation = contextCompactor,
@@ -749,18 +751,18 @@ internal class MessageGenerationController(
                         }
 
                         // Guidance inspection and continuation admission share the ordinary queue boundary.
+                        val next = developerTasks.compactContinuation(request, compactMessageId)
+                        if (next == null) {
+                            state.finishRunHandoff(compactLaunch.uiToken)
+                            return@admission
+                        }
                         val continuation = launchStandardContinuationAfterGuidance(
                             state = state,
                             guidanceClaimRevision = guidanceClaimRevision,
                             handoffOwnerToken = compactLaunch.uiToken,
                         ) {
                             standardContinuationLauncher.launch(
-                                request = StandardGenerationContinuationRequest(
-                                    conversationId = request.generationRequest.conversationId,
-                                    parentMessageId = compactMessageId,
-                                    snapshot = request.generationRequest.snapshot,
-                                    touchConversationOnAdmission = false,
-                                ),
+                                request = next,
                                 state = state,
                             )
                         }

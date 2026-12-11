@@ -40,6 +40,7 @@ internal data class AutomaticCompactContinuationRequest(
     val generationRequest: BoundRunGenerationRequest,
     val parentMessageId: String,
     val config: AutomaticCompactConfig,
+    val developerTask: Boolean = false,
 )
 
 internal class BoundRunGenerationLauncher(
@@ -127,6 +128,7 @@ internal class BoundRunGenerationLauncher(
                         }
                     },
                 ),
+                taskKind = request.requestKind.takeIf { it == "chat" || it == "queued_guidance" || it.startsWith("developer_resume:") },
                 streamScope = state.streamScope,
                 requestTrace = requestTrace,
             )
@@ -136,6 +138,7 @@ internal class BoundRunGenerationLauncher(
                         generationRequest = request,
                         parentMessageId = parentMessageId,
                         config = automaticCompactConfig,
+                        developerTask = result.developerTask,
                     ),
                     state,
                 )

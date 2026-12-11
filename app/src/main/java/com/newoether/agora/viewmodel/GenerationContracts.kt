@@ -223,4 +223,5 @@ internal sealed interface ToolRoundBoundaryDecision {
 
 internal data class GenerationExecutionResult(
     val followUpParentMessageId: String? = null,
+    val developerTask: Boolean = false,
 )

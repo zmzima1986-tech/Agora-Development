@@ -66,6 +66,7 @@ internal class ConversationComposerSubmissionController(
         retry: () -> Unit,
     ) -> Unit = { _, _ -> },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val developerControl: (suspend (String, String) -> SendAcceptance.Control?)? = null,
 ) {
     private class OwnerSubmission {
         val state = MutableStateFlow(ConversationComposerSubmissionSnapshot())
@@ -248,6 +249,15 @@ internal class ConversationComposerSubmissionController(
                 request.attachmentIds,
             ) ?: return
             request.frozenRevision = frozen.revision
+            val command = request.text.trim()
+            if (developerControl != null && com.newoether.agora.developer.isDeveloperProject(request.ownerId) &&
+                request.attachmentIds.isEmpty() && (command == "/задача" || command.startsWith("/задача "))) {
+                if (!startSubmitting(owner, request)) return
+                request.accepted = developerControl.invoke(request.ownerId, command.removePrefix("/задача").trim().lowercase())
+                    ?: return
+                clearAccepted(owner, request)
+                return
+            }
             markStage("prepare-admission")
             val admission = prepare(request.target, frozen) ?: return
             markStage("await-attachments")
