@@ -85,12 +85,16 @@ internal class ProjectGitHubApi(private val token: String) {
         return paginated(items, page, "repositories", listOf("id", "full_name", "private", "default_branch", "archived"))
     }
 
-    fun createRepository(name: String, expectedAccount: Long?): JSONObject {
+    fun createRepository(name: String, expectedAccount: Long?, authorize: () -> Unit = {}): JSONObject {
         val valid = validateNewRepositoryName(name)
         val user = account()
         require(expectedAccount == user.getLong("id")) { "GitHub account changed after approval" }
         val body = JSONObject().put("name", valid).put("private", true).put("auto_init", true)
+        authorize()
         val result = JSONObject(request("/user/repos", body))
+        require(result.getJSONObject("owner").getLong("id") == expectedAccount &&
+            result.getString("full_name").equals("${user.getString("login")}/$valid", true) &&
+            result.getBoolean("private")) { "Unexpected created repository; inspect GitHub before retrying" }
         return JSONObject().put("repository", result.getString("full_name"))
             .put("id", result.getLong("id")).put("private", result.getBoolean("private"))
             .put("default_branch", result.getString("default_branch"))

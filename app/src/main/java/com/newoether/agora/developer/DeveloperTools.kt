@@ -194,13 +194,18 @@ internal class DeveloperTools(
             )
             if (action == "create") {
                 val name = validateNewRepositoryName(options.name)
+                val binding = requireNotNull(client.permissionBinding()) { "Connect GitHub first" }
                 val account = org.json.JSONObject(client.perform("account"))
+                require(client.permissionBinding() == binding) { "GitHub binding changed" }
                 check(approveCommand(id, "GitHub: create private repository ${account.getString("login")}/$name")) {
                     "User approval was not granted"
                 }
                 currentCoroutineContext().ensureActive()
                 requireWorkspaceEnabled()
-                return client.perform(action, options = options.copy(accountId = account.getLong("id")))
+                return client.perform(action, options = options.copy(accountId = account.getLong("id")), authorization = {
+                    requireWorkspaceEnabled()
+                    check(client.permissionBinding() == binding) { "GitHub binding changed after approval" }
+                })
             }
             if (action == "pull" || action == "push") {
                 val ref = validateGitHubBranch(branch)

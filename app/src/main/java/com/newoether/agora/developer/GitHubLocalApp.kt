@@ -166,6 +166,50 @@ internal class GitHubLocalAppClient(
             .put("authentication", "github_app_installation")
     }
 
+    /**
+     * Personal repo creation is a separate capability: only use an already granted
+     * Repository creation permission (preferred) or Administration permission.
+     * Never escalate installation permissions or reuse this account-wide token for project Git.
+     */
+    fun createRepository(installationId: Long, name: String, expectedAccount: Long?, authorize: () -> Unit): JSONObject {
+        val valid = validateNewRepositoryName(name)
+        val installation = installation(installationId)
+        val owner = installation.getJSONObject("account")
+        require(owner.getString("type") == "User" && owner.getLong("id") == expectedAccount) {
+            "The approved personal GitHub account changed"
+        }
+        val login = owner.getString("login")
+        val permissions = installation.getJSONObject("permissions")
+        val permission = listOf("repository_creation", "administration").firstOrNull {
+            permissions.optString(it) == "write"
+        } ?: error("GitHub has not granted Repository creation or Administration write access. Create the private repository at https://github.com/new, then add it to Agora access.")
+        val response = appRequest("/app/installations/$installationId/access_tokens",
+            JSONObject().put("permissions", JSONObject().put(permission, "write")))
+        val grant = runCatching { JSONObject(response) }.getOrElse { error("Invalid GitHub installation grant") }
+        val token = grant.optString("token")
+        require(token.length in 10..512 && token.none(Char::isWhitespace)) { "GitHub installation token unavailable" }
+        require(grant.optJSONObject("permissions")?.optString(permission) == "write") {
+            "GitHub did not grant the required repository creation permission"
+        }
+        val fresh = installation(installationId)
+        val account = fresh.getJSONObject("account")
+        require(account.getLong("id") == expectedAccount && account.getString("login").equals(login, true) &&
+            account.getString("type") == "User" && fresh.getJSONObject("permissions").optString(permission) == "write") {
+            "GitHub account or permissions changed after approval"
+        }
+        authorize()
+        val body = JSONObject().put("name", valid).put("private", true).put("auto_init", true)
+        val result = JSONObject(request("/user/repos", token, body))
+        val expectedName = "$login/$valid"
+        check(result.getString("full_name").equals(expectedName, true) &&
+            result.getJSONObject("owner").getLong("id") == expectedAccount && result.getBoolean("private")) {
+            "GitHub returned an unexpected repository; inspect the account before retrying"
+        }
+        return JSONObject().put("repository", result.getString("full_name")).put("id", result.getLong("id"))
+            .put("private", true).put("default_branch", result.getString("default_branch"))
+            .put("binding_required", true)
+    }
+
     fun token(installationId: Long, repositoryId: Long? = null): String {
         installation(installationId)
         val body = JSONObject()

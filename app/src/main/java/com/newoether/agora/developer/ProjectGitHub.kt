@@ -87,7 +87,15 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
             when (action) {
                 "account" -> return@withContext installed.account(installationId).toString()
                 "repositories" -> return@withContext installed.repositoriesPage(installationId, options.page).toString()
-                "create" -> error("Create the repository on GitHub, then add it to Agora access. Installation tokens cannot create personal repositories.")
+                "create" -> return@withContext installed.createRepository(installationId, options.name, options.accountId) {
+                    val current = synchronized(ProjectGitHub::class.java) {
+                        JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8))
+                    }
+                    require(current.toString() == record.toString() && localAppStore.read()?.revision == app?.revision) {
+                        "GitHub binding changed after approval"
+                    }
+                    authorization?.invoke()
+                }.toString()
             }
         }
         val token = if (installed != null) installed.token(installationId, record.getLong("id"))
@@ -97,7 +105,13 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
         when (action) {
             "account" -> return@withContext api.account().toString()
             "repositories" -> return@withContext api.repositories(options.page).toString()
-            "create" -> return@withContext api.createRepository(options.name, options.accountId).toString()
+            "create" -> return@withContext api.createRepository(options.name, options.accountId) {
+                val current = synchronized(ProjectGitHub::class.java) {
+                    JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8))
+                }
+                require(current.toString() == record.toString()) { "GitHub binding changed after approval" }
+                authorization?.invoke()
+            }.toString()
         }
         val meta = request(repo, "", token)
         val actual = meta.getLong("id")
