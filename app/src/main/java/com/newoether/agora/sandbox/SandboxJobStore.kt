@@ -159,14 +159,17 @@ internal class SandboxJobStore(
                         state = if (entry.record.state == "queued") "running" else entry.record.state)
                     persist(entry)
                 } }
+                val filter = if (record.project != null) TerminalSecretFilter() else null
                 val output: (String) -> Unit = { text -> synchronized(lock) {
-                    entry.output!!.append(text)
+                    entry.output!!.append(filter?.accept(text) ?: text)
                     if (System.nanoTime() - entry.checkpointNanos >= 1_000_000_000L) persist(entry)
                 } }
-                if (record.project == null) SandboxProcessRunner.execute(processBuilder(record.command, record.workdir),
-                    record.timeoutMs, started, output)
-                else requireNotNull(projectRunner).invoke(ProjectJobRun(record.project, record.jobId, record.command,
-                    record.timeoutMs, record.pty), started, output)
+                try {
+                    if (record.project == null) SandboxProcessRunner.execute(processBuilder(record.command, record.workdir),
+                        record.timeoutMs, started, output)
+                    else requireNotNull(projectRunner).invoke(ProjectJobRun(record.project, record.jobId, record.command,
+                        record.timeoutMs, record.pty), started, output)
+                } finally { synchronized(lock) { filter?.let { entry.output!!.append(it.finish()) } } }
             }
             synchronized(lock) {
                 entry.record = entry.record.copy(
@@ -196,16 +199,16 @@ internal class SandboxJobStore(
         if (entry.record.state !in LIVE_STATES && entry.persistenceFailure == null) entry.output = null
     }
 
-    suspend fun get(jobId: String, project: String? = null): String = withContext(Dispatchers.IO) {
+    suspend fun get(jobId: String, project: String? = null, agentOnly: Boolean = false): String = withContext(Dispatchers.IO) {
         initialize()
-        synchronized(lock) { payload(find(jobId, project), summary = project != null).toString() }
+        synchronized(lock) { payload(find(jobId, project, agentOnly), summary = project != null).toString() }
     }
 
-    suspend fun list(offset: Int, limit: Int, project: String? = null): String = withContext(Dispatchers.IO) {
+    suspend fun list(offset: Int, limit: Int, project: String? = null, agentOnly: Boolean = false): String = withContext(Dispatchers.IO) {
         require(offset >= 0 && limit in 1..100)
         initialize()
         synchronized(lock) {
-            val records = entries.values.filter { it.record.project == project }.sortedByDescending { it.record.createdAt }
+            val records = entries.values.filter { it.record.project == project && (!agentOnly || it.record.agent) }.sortedByDescending { it.record.createdAt }
             val page = records.drop(offset).take(limit)
             buildJsonObject {
                 put("server", "Local Sandbox")
@@ -217,11 +220,11 @@ internal class SandboxJobStore(
         }
     }
 
-    suspend fun readProjectOutput(project: String, jobId: String, offset: Long, limit: Int): String =
+    suspend fun readProjectOutput(project: String, jobId: String, offset: Long, limit: Int, agentOnly: Boolean = false): String =
         withContext(Dispatchers.IO) {
             initialize()
             synchronized(lock) {
-                val entry = find(jobId, project)
+                val entry = find(jobId, project, agentOnly)
                 val ring = entry.output
                 if (ring != null) projectOutputPage(ring.totalBytes, ring.retainedBytes, offset, limit, ring::slice)
                 else {
@@ -312,8 +315,8 @@ internal class SandboxJobStore(
         }
     }
 
-    private fun find(jobId: String, project: String? = null): Entry =
-        entries[jobId]?.takeIf { it.record.project == project } ?: error("Unknown job in this workspace")
+    private fun find(jobId: String, project: String? = null, agentOnly: Boolean = false): Entry =
+        entries[jobId]?.takeIf { it.record.project == project && (!agentOnly || it.record.agent) } ?: error("Unknown job in this workspace")
 
     private fun persist(entry: Entry) {
         try {

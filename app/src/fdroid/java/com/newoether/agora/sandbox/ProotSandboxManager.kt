@@ -461,12 +461,13 @@ class ProotSandboxManager internal constructor(
             require(com.newoether.agora.developer.isDeveloperProject(project))
             check(isAvailableSync()) { "Install Linux in the F-Droid sandbox settings" }
             check(!pty) { "Interactive PTY is unavailable" }
+            validateTerminalRequest(command, timeoutMs)
             shellJobs.start(command, homeMountPath, timeoutMs, "", project, agent, pty)
         }
-    override suspend fun projectJobs(project: String, offset: Int, limit: Int) = shellJobs.list(offset, limit, project)
-    override suspend fun projectJob(project: String, job: String) = shellJobs.get(job, project)
-    override suspend fun projectJobOutput(project: String, job: String, offset: Long, limit: Int) =
-        shellJobs.readProjectOutput(project, job, offset, limit)
+    override suspend fun projectJobs(project: String, offset: Int, limit: Int, agentOnly: Boolean) = shellJobs.list(offset, limit, project, agentOnly)
+    override suspend fun projectJob(project: String, job: String, agentOnly: Boolean) = shellJobs.get(job, project, agentOnly)
+    override suspend fun projectJobOutput(project: String, job: String, offset: Long, limit: Int, agentOnly: Boolean) =
+        shellJobs.readProjectOutput(project, job, offset, limit, agentOnly)
     override suspend fun stopProjectJob(project: String, job: String, agent: Boolean) = shellJobs.stop(job, project, agent)
 
     override suspend fun startJob(command: String, workdir: String, timeoutMs: Int, description: String): String {

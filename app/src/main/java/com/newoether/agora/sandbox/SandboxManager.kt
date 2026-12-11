@@ -104,11 +104,11 @@ interface SandboxManager {
 
     suspend fun startProjectJob(project: String, command: String, timeoutMs: Int, agent: Boolean, pty: Boolean = false): String =
         throw UnsupportedOperationException("Project terminal requires F-Droid Linux")
-    suspend fun projectJobs(project: String, offset: Int, limit: Int): String =
+    suspend fun projectJobs(project: String, offset: Int, limit: Int, agentOnly: Boolean = false): String =
         throw UnsupportedOperationException("Project terminal requires F-Droid Linux")
-    suspend fun projectJob(project: String, job: String): String =
+    suspend fun projectJob(project: String, job: String, agentOnly: Boolean = false): String =
         throw UnsupportedOperationException("Project terminal requires F-Droid Linux")
-    suspend fun projectJobOutput(project: String, job: String, offset: Long, limit: Int): String =
+    suspend fun projectJobOutput(project: String, job: String, offset: Long, limit: Int, agentOnly: Boolean = false): String =
         throw UnsupportedOperationException("Project terminal requires F-Droid Linux")
     suspend fun stopProjectJob(project: String, job: String, agent: Boolean): String =
         throw UnsupportedOperationException("Project terminal requires F-Droid Linux")
