@@ -71,6 +71,33 @@ internal class ProjectGitWire(private val repo: String, private val token: Strin
         } finally { c.disconnect() }
     }
 
+    fun push(branchName: String, old: String, new: String, pack: File) {
+        val branch = validateGitHubBranch(branchName)
+        validateGitHubSha(old)
+        validateGitHubSha(new)
+        require(old != new && old != "0".repeat(40) && new != "0".repeat(40))
+        check(advertised(branch, "git-receive-pack") == old) { "Remote branch moved; refresh its SHA" }
+        val ref = "refs/heads/$branch"
+        val command = packet("$old $new $ref\u0000report-status\n") + "0000".toByteArray()
+        val length = pack.length()
+        require(length in 32..MAX_PACK)
+        val c = open("git-receive-pack", false)
+        try {
+            c.setFixedLengthStreamingMode(length + command.size)
+            c.outputStream.use { out ->
+                out.write(command)
+                pack.inputStream().use { copyGitBytes(it, out, length) }
+            }
+            body(c, "application/x-git-receive-pack-result").use { input ->
+                check(input.packet()?.toString(Charsets.UTF_8) == "unpack ok\n") { "GitHub rejected the pack" }
+                check(input.packet()?.toString(Charsets.UTF_8) == "ok $ref\n") { "GitHub rejected the branch update" }
+                check(input.packet() == null) { "Unexpected receive-pack status" }
+            }
+        } catch (e: java.io.IOException) {
+            throw java.io.IOException("Push response unavailable. Read the remote branch SHA before retrying.", e)
+        } finally { c.disconnect() }
+    }
+
     companion object {
         const val MAX_PACK = 512L * 1024 * 1024
         fun packet(line: String): ByteArray {

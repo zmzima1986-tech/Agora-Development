@@ -49,7 +49,8 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
 
     private fun localGuard(branch: String, head: String) = """
         $setup
-        test -d .git && test ! -L .git
+        test -d .git
+        test ! -L .git
         export GIT_DIR=.git GIT_WORK_TREE=.
         test "$(g config --local --get-all remote.origin.url)" = '$url'
         test "$(g symbolic-ref HEAD)" = 'refs/heads/$branch'
@@ -59,6 +60,37 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
         done
         test ! -e .git/info/grafts && test ! -e .git/shallow
     """.trimIndent()
+
+    suspend fun push(branchName: String, localHead: String, remoteHead: String, revalidate: suspend () -> Unit): JSONObject = staged { stage ->
+        val branch = validateGitHubBranch(branchName)
+        val new = validateGitHubSha(localHead)
+        val old = validateGitHubSha(remoteHead)
+        require(old != new) { "Tips already match" }
+        val script = """
+            ${localGuard(branch, new)}
+            g merge-base --is-ancestor '$old' '$new'
+            g rev-list --topo-order --ancestry-path --max-count=4096 '$old..$new' > /mnt/agora-wire/revisions
+            (
+                ulimit -f 16384
+                while read -r oid; do
+                    g cat-file -s "${'$'}oid"
+                    g cat-file commit "${'$'}oid"
+                done < /mnt/agora-wire/revisions
+            ) > /mnt/agora-wire/proof
+            (
+                ulimit -f 1048576
+                printf '%s\n' '$new' '^$old' | g pack-objects --stdout --revs
+            ) > /mnt/agora-wire/outgoing.pack
+        """.trimIndent()
+        sandbox.projectGitStep(projectId, stage, false, script)
+        runInterruptible(Dispatchers.IO) {
+            File(stage, "proof").inputStream().use { verifyProjectGitAncestry(it, old, new) }
+        }
+        revalidate()
+        currentCoroutineContext().ensureActive()
+        runInterruptible(Dispatchers.IO) { wire.push(branch, old, new, File(stage, "outgoing.pack")) }
+        JSONObject().put("action", "push").put("repository", repo).put("branch", branch).put("head", new)
+    }
 
     suspend fun pull(branchName: String, localHead: String, remoteHead: String): JSONObject = staged { stage ->
         val branch = validateGitHubBranch(branchName)

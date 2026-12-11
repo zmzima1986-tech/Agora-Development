@@ -69,6 +69,16 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
             }
             "branches", "workflows", "runs", "jobs", "artifacts", "logs", "remote_read" ->
                 api.inspect(repo, action, options).toString()
+            "push" -> {
+                require(expectedId == actual && actual != archiveId && !repo.equals("zmzima1986-tech/Agora-Backup", true))
+                require(options.branch != meta.getString("default_branch"))
+                ProjectGitTransfer(base, id, requireNotNull(sandbox) { "F-Droid Linux required" }, repo, token)
+                    .push(options.branch, options.localHead, options.sha) {
+                        val fresh = JSONObject(perform("repository"))
+                        require(fresh.getLong("id") == actual && fresh.getString("repository") == repo &&
+                            fresh.getString("default_branch") != options.branch) { "Repository or default branch changed" }
+                    }.toString()
+            }
             "pull" -> {
                 require(expectedId == actual && actual != archiveId && !repo.equals("zmzima1986-tech/Agora-Backup", true))
                 require(options.branch != meta.getString("default_branch")) { "Choose a development branch" }
