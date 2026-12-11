@@ -31,7 +31,8 @@ def main():
             if not all(os.isatty(fd) for fd in (0, 1, 2)) or os.tcgetpgrp(0) != os.getpgrp():
                 raise OSError("No controlling terminal")
             size(0, 24, 80)
-            os.environ["TERM"] = "dumb"
+            # Conservative terminfo: the app implements an ANSI screen subset, not xterm.
+            os.environ["TERM"] = "ansi"
             os.write(signal_ready, b"1")
             os.close(signal_ready)
             os.execl("/bin/sh", "sh", "-c", sys.argv[1])

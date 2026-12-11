@@ -2,6 +2,7 @@
 package com.newoether.agora.developer
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -88,6 +89,9 @@ internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, ref
     var resizeOpen by remember(project, selected) { mutableStateOf(false) }
     var rows by remember(project, selected) { mutableStateOf("24") }
     var cols by remember(project, selected) { mutableStateOf("80") }
+    var ansi by rememberSaveable(project, selected) { mutableStateOf(true) }
+    var screenRows by remember(project, selected) { mutableIntStateOf(24) }
+    var screenCols by remember(project, selected) { mutableIntStateOf(80) }
 
     LaunchedEffect(project, manager, historyOffset, refresh) {
         while (true) {
@@ -186,15 +190,25 @@ internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, ref
                 }
             }
         }
+        if (job?.pty == true) {
+            Row {
+                FilterChip(selected = ansi, onClick = { ansi = true }, label = { Text("ANSI") })
+                FilterChip(selected = !ansi, onClick = { ansi = false },
+                    label = { Text(stringResource(R.string.project_terminal_history)) })
+            }
+        }
+        val screenActive = job?.pty == true && ansi
         Surface(Modifier.weight(1f).fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow,
             shape = MaterialTheme.shapes.medium) {
-            SelectionContainer {
+            if (screenActive && job != null) {
+                ProjectAnsiView(project, job.id, manager, screenRows, screenCols)
+            } else SelectionContainer {
                 Text(currentLog?.text ?: stringResource(R.string.agora_ws_no_output),
                     Modifier.verticalScroll(scroll).padding(8.dp), fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (currentLog != null) {
+        if (!screenActive && currentLog != null) {
             Text(stringResource(R.string.project_terminal_log_range, currentLog.start, currentLog.next, currentLog.total),
                 style = MaterialTheme.typography.labelSmall)
             if (currentLog.dropped > 0) Text(stringResource(R.string.project_terminal_dropped, currentLog.dropped),
@@ -223,9 +237,14 @@ internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, ref
                     act { manager.writeProjectPty(project, job.id, line); input = "" }
                 }, enabled = !busy) { Text(stringResource(R.string.project_terminal_send)) }
             }
-            Row {
-                TextButton(onClick = { act { manager.writeProjectPty(project, job.id, "\u0003") } }, enabled = !busy) { Text("Ctrl-C") }
-                TextButton(onClick = { act { manager.writeProjectPty(project, job.id, "\u0004") } }, enabled = !busy) { Text("Ctrl-D") }
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                for ((label, key) in listOf("Ctrl-C" to "\u0003", "Ctrl-D" to "\u0004", "Esc" to "\u001b",
+                    "Tab" to "\t", "←" to "\u001b[D", "↑" to "\u001b[A", "↓" to "\u001b[B",
+                    "→" to "\u001b[C", "⌫" to "\u007f", "Enter" to "\r")) {
+                    TextButton(onClick = { act { manager.writeProjectPty(project, job.id, key) } }, enabled = !busy) {
+                        Text(label)
+                    }
+                }
                 TextButton(onClick = { resizeOpen = true }, enabled = !busy) { Text(stringResource(R.string.project_terminal_resize)) }
             }
         } else if (job?.pty == true && job.active) {
@@ -244,7 +263,10 @@ internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, ref
                     onClick = {
                         val rr = rowCount ?: return@TextButton
                         val cc = colCount ?: return@TextButton
-                        act { manager.resizeProjectPty(project, job.id, rr, cc); resizeOpen = false }
+                        act {
+                            manager.resizeProjectPty(project, job.id, rr, cc)
+                            screenRows = rr; screenCols = cc; resizeOpen = false
+                        }
                     }) { Text("OK") } })
         }
         if (job?.active != true) {
