@@ -1,0 +1,182 @@
+package com.newoether.agora.developer
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+internal data class GitHubOptions(
+    val page: Int = 1,
+    val name: String = "",
+    val accountId: Long? = null,
+    val workflowId: Long? = null,
+    val runId: Long? = null,
+    val jobId: Long? = null,
+    val offset: Int = 0,
+)
+
+internal fun validateNewRepositoryName(name: String): String {
+    require(name.matches(Regex("[A-Za-z0-9][A-Za-z0-9_.-]{0,99}"))) { "Invalid repository name" }
+    require(!name.equals("Agora-Backup", true)) { "Protected archive name" }
+    return name
+}
+
+internal fun safeGitHubDownload(url: URL): Boolean {
+    val host = url.host.lowercase()
+    return url.protocol == "https" && url.userInfo == null && (url.port == -1 || url.port == 443) &&
+        (host.endsWith(".actions.githubusercontent.com") || host.endsWith(".blob.core.windows.net"))
+}
+
+/** Only fixed GitHub REST paths are constructed here. Credentials never enter tool results. */
+internal class ProjectGitHubApi(private val token: String) {
+    private val pageSize = 20
+
+    private fun pageQuery(page: Int): String {
+        require(page in 1..10000) { "Invalid page" }
+        return "per_page=$pageSize&page=$page"
+    }
+
+    private fun positive(value: Long?): Long = requireNotNull(value).also { require(it > 0) }
+
+    fun account(): JSONObject {
+        val user = JSONObject(request("/user"))
+        return JSONObject().put("id", user.getLong("id")).put("login", user.getString("login"))
+    }
+
+    fun repositories(page: Int): JSONObject {
+        val items = JSONArray(request("/user/repos?affiliation=owner,collaborator,organization_member&sort=updated&${pageQuery(page)}"))
+        return paginated(items, page, "repositories", listOf("id", "full_name", "private", "default_branch", "archived"))
+    }
+
+    fun createRepository(name: String, expectedAccount: Long?): JSONObject {
+        val valid = validateNewRepositoryName(name)
+        val user = account()
+        require(expectedAccount == user.getLong("id")) { "GitHub account changed after approval" }
+        val body = JSONObject().put("name", valid).put("private", true).put("auto_init", true)
+        val result = JSONObject(request("/user/repos", body))
+        return JSONObject().put("repository", result.getString("full_name"))
+            .put("id", result.getLong("id")).put("private", result.getBoolean("private"))
+            .put("default_branch", result.getString("default_branch"))
+            .put("binding_required", true)
+    }
+
+    fun inspect(repo: String, action: String, options: GitHubOptions): JSONObject {
+        require(repo.matches(Regex("[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}")))
+        val root = "/repos/$repo"
+        val query = pageQuery(options.page)
+        return when (action) {
+            "branches" -> paginated(JSONArray(request("$root/branches?$query")), options.page,
+                "branches", listOf("name", "protected", "commit"))
+            "workflows" -> paginated(JSONObject(request("$root/actions/workflows?$query")).getJSONArray("workflows"),
+                options.page, "workflows", listOf("id", "name", "path", "state"))
+            "runs" -> paginated(JSONObject(request("$root/actions/runs?$query")).getJSONArray("workflow_runs"),
+                options.page, "runs", listOf("id", "name", "status", "conclusion", "head_sha", "head_branch", "html_url"))
+            "jobs" -> {
+                val id = positive(options.runId)
+                val items = JSONObject(request("$root/actions/runs/$id/jobs?$query")).getJSONArray("jobs")
+                paginated(items, options.page, "jobs", listOf("id", "name", "status", "conclusion", "steps"))
+            }
+            "artifacts" -> {
+                val id = positive(options.runId)
+                val items = JSONObject(request("$root/actions/runs/$id/artifacts?$query")).getJSONArray("artifacts")
+                paginated(items, options.page, "artifacts", listOf("id", "name", "size_in_bytes", "expired", "digest"))
+            }
+            "logs" -> logPage("$root/actions/jobs/${positive(options.jobId)}/logs", options.offset)
+            else -> error("Unknown GitHub read operation")
+        }
+    }
+
+    private fun paginated(items: JSONArray, page: Int, key: String, fields: List<String>): JSONObject {
+        val selected = JSONArray()
+        for (i in 0 until items.length()) {
+            val item = items.getJSONObject(i)
+            selected.put(JSONObject().apply { fields.forEach { field -> if (item.has(field)) put(field, item.get(field)) } })
+        }
+        return JSONObject().put(key, selected).apply { if (items.length() == pageSize) put("next_page", page + 1) }
+    }
+
+    private fun connection(url: URL, authorized: Boolean): HttpURLConnection =
+        (url.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10_000
+            readTimeout = 15_000
+            instanceFollowRedirects = false
+            setRequestProperty("User-Agent", "Agora-Developer")
+            if (authorized) {
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+        }
+
+    private fun request(path: String, body: JSONObject? = null): String {
+        val c = connection(URL("https://api.github.com$path"), true)
+        try {
+            if (body != null) {
+                c.requestMethod = "POST"
+                c.doOutput = true
+                c.setRequestProperty("Content-Type", "application/json")
+                val bytes = body.toString().toByteArray(Charsets.UTF_8)
+                c.setFixedLengthStreamingMode(bytes.size)
+                c.outputStream.use { it.write(bytes) }
+            }
+            val status = c.responseCode
+            check(status in 200..299) { "GitHub HTTP $status" }
+            val out = ByteArrayOutputStream()
+            c.inputStream.use { input ->
+                val buffer = ByteArray(8192)
+                while (true) {
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    check(out.size() + n <= 2 * 1024 * 1024) { "GitHub response exceeds limit" }
+                    out.write(buffer, 0, n)
+                }
+            }
+            return out.toString("UTF-8")
+        } finally { c.disconnect() }
+    }
+
+    private fun logPage(path: String, offset: Int): JSONObject {
+        require(offset in 0..8_000_000) { "Log offset exceeds limit" }
+        val api = connection(URL("https://api.github.com$path"), true)
+        try {
+            val status = api.responseCode
+            if (status in 200..299) return api.inputStream.use { readLog(it, offset) }
+            check(status in setOf(301, 302, 303, 307, 308)) { "GitHub HTTP $status" }
+            val destination = URL(requireNotNull(api.getHeaderField("Location")) { "Missing log location" })
+            check(safeGitHubDownload(destination)) { "Unrecognized GitHub log download host" }
+            // Never forward the bearer token or return the temporary signed URL to the model.
+            val download = connection(destination, false)
+            try {
+                check(download.responseCode in 200..299) { "GitHub log download failed" }
+                return download.inputStream.use { readLog(it, offset) }
+            } finally { download.disconnect() }
+        } finally { api.disconnect() }
+    }
+
+    private fun readLog(input: java.io.InputStream, offset: Int): JSONObject {
+        val page = input.reader(Charsets.UTF_8).buffered().let { reader ->
+            var remaining = offset.toLong()
+            while (remaining > 0) {
+                val skipped = reader.skip(remaining)
+                if (skipped <= 0) break
+                remaining -= skipped
+            }
+            require(remaining == 0L) { "Log offset exceeds length" }
+            val text = StringBuilder()
+            val buffer = CharArray(4096)
+            while (text.length < 16_384) {
+                val n = reader.read(buffer, 0, minOf(buffer.size, 16_384 - text.length))
+                if (n < 0) break
+                text.append(buffer, 0, n)
+            }
+            val more = reader.read() != -1
+            val raw = text.toString()
+            JSONObject().put("text", raw.replace(token, "[REDACTED]"))
+                .put("untrusted_log", true).apply {
+                    if (more && offset + raw.length <= 8_000_000) put("next_offset", offset + raw.length)
+                    else if (more) put("truncated", true)
+                }
+        }
+        return page
+    }
+}

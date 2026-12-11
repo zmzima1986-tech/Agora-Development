@@ -35,12 +35,21 @@ internal class ProjectGitHub(base: File, id: String) {
         Unit
     }
 
-    suspend fun perform(action: String, branch: String = "", expectedId: Long? = null): String = withContext(Dispatchers.IO) {
+    suspend fun perform(
+        action: String, branch: String = "", expectedId: Long? = null,
+        options: GitHubOptions = GitHubOptions(),
+    ): String = withContext(Dispatchers.IO) {
         val record = synchronized(ProjectGitHub::class.java) { JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8)) }
         val repo = record.getString("repo")
         require(slug.matches(repo))
         val token = SecretCrypto.decrypt(record.getString("secret"))
         check(token.isNotBlank()) { "Reconnect GitHub" }
+        val api = ProjectGitHubApi(token)
+        when (action) {
+            "account" -> return@withContext api.account().toString()
+            "repositories" -> return@withContext api.repositories(options.page).toString()
+            "create" -> return@withContext api.createRepository(options.name, options.accountId).toString()
+        }
         val meta = request(repo, "", token)
         val actual = meta.getLong("id")
         check(actual == record.getLong("id") && meta.getString("full_name").equals(repo, true)) { "Repository identity changed" }
@@ -58,12 +67,15 @@ internal class ProjectGitHub(base: File, id: String) {
                 }
                 JSONObject().put("runs", result).toString()
             }
+            "branches", "workflows", "runs", "jobs", "artifacts", "logs" ->
+                api.inspect(repo, action, options).toString()
             "build" -> {
                 require(expectedId == actual) { "Repository changed after approval" }
                 require(actual != archiveId && !repo.equals("zmzima1986-tech/Agora-Backup", true)) { "Protected archive" }
                 require(branch.matches(Regex("[A-Za-z0-9][A-Za-z0-9_./-]{0,160}")) && ".." !in branch)
                 require(branch != meta.getString("default_branch")) { "Choose a development branch" }
-                val accepted = request(repo, "/actions/workflows/build.yml/dispatches", token, JSONObject().put("ref", branch))
+                val workflow = options.workflowId?.also { require(it > 0) }?.toString() ?: "build.yml"
+                val accepted = request(repo, "/actions/workflows/$workflow/dispatches", token, JSONObject().put("ref", branch))
                 JSONObject().put("accepted", true).put("branch", branch).apply {
                     if (accepted.has("workflow_run_id")) put("run_id", accepted.getLong("workflow_run_id"))
                 }.toString()
