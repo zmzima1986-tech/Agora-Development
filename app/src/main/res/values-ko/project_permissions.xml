@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_permissions_title">프로젝트 권한</string>
+    <string name="project_permissions_manual">수동</string>
+    <string name="project_permissions_trusted">신뢰하는 프로젝트</string>
+    <string name="project_permissions_autonomous">자율</string>
+    <string name="project_permissions_explanation">수동은 변경을 확인합니다. 신뢰 모드는 파일, 제한된 Git 명령 및 지정 브랜치의 clone/pull을 허용합니다. 자율은 shell, push, 빌드, 검증된 실행의 APK 다운로드도 허용합니다. 1시간 또는 앱 재시작 시 만료됩니다. 수락된 작업은 계속될 수 있습니다.</string>
+    <string name="project_permissions_warning">경고: Linux는 엄격히 격리되지 않은 공유 게스트를 사용합니다. 명령과 Git이 다른 파일이나 네트워크에 영향을 줄 수 있습니다. push와 빌드는 워크플로, 저장소 비밀, 할당량에 영향을 줍니다. 신뢰하는 코드에서만 사용하세요. 다른 브랜치, 저장소 생성, PR, 직접 게시에는 확인이 필요합니다.</string>
+    <string name="project_permissions_branch">Git 브랜치(선택 사항, 비우면 원격 작업 확인)</string>
+    <string name="project_permissions_changed">프로젝트 또는 GitHub 연결이 변경되었습니다. 권한을 다시 열어 주세요.</string>
+</resources>

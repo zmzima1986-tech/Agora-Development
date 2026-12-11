@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_permissions_title">Project permissions</string>
+    <string name="project_permissions_manual">Manual</string>
+    <string name="project_permissions_trusted">Trusted project</string>
+    <string name="project_permissions_autonomous">Autonomous</string>
+    <string name="project_permissions_explanation">Manual confirms changes. Trusted allows project files, limited Git commands and scoped clone/pull. Autonomous adds shell, push, builds and verified-run APK downloads. Grants expire after one hour or app restart. Previously accepted jobs may continue.</string>
+    <string name="project_permissions_warning">Warning: Linux uses a shared guest, not a strict security boundary. Arbitrary commands and Git may affect other files or the network. Push and builds may trigger workflows, access repository secrets and consume quota. Enable only for trusted code. Other branches, repository creation, PRs and direct publish still require confirmation.</string>
+    <string name="project_permissions_branch">Git branch (optional; blank keeps remote confirmations)</string>
+    <string name="project_permissions_changed">Project or GitHub connection changed. Reopen permissions.</string>
+</resources>

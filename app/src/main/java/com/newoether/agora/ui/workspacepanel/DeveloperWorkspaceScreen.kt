@@ -71,6 +71,7 @@ fun DeveloperWorkspaceScreen(
     modifier: Modifier = Modifier,
     navigationEnabled: Boolean = true,
     terminalContent: (@Composable () -> Unit)? = null,
+    permissionContent: (@Composable () -> Unit)? = null,
 ) {
     val current = snapshot.forOwner(owner)
     var selectedName by rememberSaveable(owner) { mutableStateOf(WorkspaceTab.TERMINAL.name) }
@@ -100,6 +101,7 @@ fun DeveloperWorkspaceScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                if (!expanded && current != null) permissionContent?.invoke()
                 if (!expanded && actions.openProjects != null) {
                     IconButton(onClick = actions.openProjects, enabled = navigationEnabled) {
                         Icon(Icons.Default.FolderOpen, stringResource(R.string.developer_title))

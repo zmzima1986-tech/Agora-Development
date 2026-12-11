@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_permissions_title">项目权限</string>
+    <string name="project_permissions_manual">手动</string>
+    <string name="project_permissions_trusted">信任项目</string>
+    <string name="project_permissions_autonomous">自主</string>
+    <string name="project_permissions_explanation">手动确认更改。信任允许项目文件、有限 Git 命令和指定分支的 clone/pull。自主还允许 shell、push、构建和已验证运行的 APK 下载。一小时或应用重启后失效。已接受的任务可能继续。</string>
+    <string name="project_permissions_warning">警告：Linux 使用共享来宾环境，没有严格隔离。命令和 Git 可能影响其他文件或网络。push 和构建可能触发工作流、使用仓库机密并消耗配额。仅对可信代码启用。其他分支、创建仓库、PR 和直接发布仍需确认。</string>
+    <string name="project_permissions_branch">Git 分支（可选；留空则确认远程操作）</string>
+    <string name="project_permissions_changed">项目或 GitHub 连接已更改。请重新打开权限。</string>
+</resources>

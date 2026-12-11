@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_permissions_title">Permisos del proyecto</string>
+    <string name="project_permissions_manual">Manual</string>
+    <string name="project_permissions_trusted">Proyecto de confianza</string>
+    <string name="project_permissions_autonomous">Autónomo</string>
+    <string name="project_permissions_explanation">Manual confirma los cambios. Confianza permite archivos, comandos Git limitados y clone/pull en la rama elegida. Autónomo añade shell, push, compilaciones y APK de ejecuciones verificadas. Caduca en una hora o al reiniciar. Las tareas aceptadas pueden continuar.</string>
+    <string name="project_permissions_warning">Aviso: Linux usa un entorno compartido sin aislamiento estricto. Los comandos y Git pueden afectar otros archivos o la red. Push y compilaciones pueden activar flujos, usar secretos y consumir cuota. Solo para código de confianza. Otras ramas, crear repositorios, PR y publicación directa requieren confirmación.</string>
+    <string name="project_permissions_branch">Rama Git (opcional; vacía: confirmar acciones remotas)</string>
+    <string name="project_permissions_changed">El proyecto o la conexión GitHub cambió. Vuelve a abrir los permisos.</string>
+</resources>

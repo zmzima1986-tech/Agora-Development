@@ -263,11 +263,13 @@ internal class ProjectGitHubApi(private val token: String) {
     }
 
     fun downloadApk(repo: String, repositoryId: Long, runId: Long, artifactId: Long,
-        directory: java.io.File, expectedSha: String = ""): java.io.File {
+        directory: java.io.File, expectedSha: String = "", expectedBranch: String = "",
+        authorization: (() -> Unit)? = null): java.io.File {
         require(runId > 0 && artifactId > 0)
         val root = "/repos/$repo/actions"
         val run = JSONObject(request("$root/runs/$runId"))
         require(expectedSha.isBlank() || run.getString("head_sha") == validateGitHubSha(expectedSha)) { "Build commit mismatch" }
+        require(expectedBranch.isBlank() || run.getString("head_branch") == validateGitHubBranch(expectedBranch)) { "Build branch mismatch" }
         check(run.getLong("id") == runId && run.getString("status") == "completed" &&
             run.getString("conclusion") == "success") { "Select a successful completed build" }
         val artifact = JSONObject(request("$root/artifacts/$artifactId"))
@@ -301,6 +303,7 @@ internal class ProjectGitHubApi(private val token: String) {
             } finally { api.disconnect() }
             check(ProjectApkArtifact.sha256(stage) == digest.removePrefix("sha256:")) { "Artifact checksum mismatch" }
             val result = java.io.File(directory, "build-$runId-artifact-$artifactId.apk")
+            authorization?.invoke()
             ProjectApkArtifact.extract(stage, result)
             return result
         } finally { stage.delete() }

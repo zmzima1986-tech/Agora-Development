@@ -167,6 +167,9 @@ internal fun ProjectPanel(vm: ChatViewModel, back: () -> Unit, projects: () -> U
             DeveloperWorkspaceScreen(owner, snapshot, actions, back, terminalContent = {
                 ProjectTerminalPanel(project.id, manager, refresh,
                     isCurrent = { vm.currentConversationId.value == project.id })
+            }, permissionContent = {
+                ProjectPermissionsControl(context.noBackupFilesDir, project.id, github,
+                    isCurrent = { vm.currentConversationId.value == project.id })
             })
             editor?.let { path -> ProjectEditor(store, path, false, { editor = null }, { editor = null; refresh++ }) }
         }

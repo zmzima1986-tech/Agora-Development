@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_permissions_title">プロジェクト権限</string>
+    <string name="project_permissions_manual">手動</string>
+    <string name="project_permissions_trusted">信頼済みプロジェクト</string>
+    <string name="project_permissions_autonomous">自律</string>
+    <string name="project_permissions_explanation">手動は変更を確認します。信頼済みはファイル、制限付き Git コマンド、指定ブランチの clone/pull を許可します。自律は shell、push、ビルド、検証済み実行の APK 取得も許可します。1 時間または再起動で失効します。受理済みのジョブは続行する場合があります。</string>
+    <string name="project_permissions_warning">警告：Linux は厳密に隔離されていない共有ゲストです。コマンドや Git は他のファイルやネットワークに影響することがあります。push とビルドはワークフロー、秘密情報、使用枠に影響します。信頼できるコードのみに使用してください。他のブランチ、リポジトリ作成、PR、直接公開は確認が必要です。</string>
+    <string name="project_permissions_branch">Git ブランチ（任意、空欄ならリモート操作を確認）</string>
+    <string name="project_permissions_changed">プロジェクトまたは GitHub 接続が変更されました。権限を開き直してください。</string>
+</resources>

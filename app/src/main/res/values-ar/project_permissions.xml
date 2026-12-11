@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_permissions_title">أذونات المشروع</string>
+    <string name="project_permissions_manual">يدوي</string>
+    <string name="project_permissions_trusted">مشروع موثوق</string>
+    <string name="project_permissions_autonomous">مستقل</string>
+    <string name="project_permissions_explanation">الوضع اليدوي يؤكد التغييرات. الموثوق يسمح بملفات المشروع وأوامر Git المحدودة وclone/pull للفرع المحدد. المستقل يضيف shell وpush والبناء وتنزيل APK من تشغيل متحقق منه. تنتهي الأذونات بعد ساعة أو إعادة تشغيل التطبيق. قد تستمر المهام المقبولة.</string>
+    <string name="project_permissions_warning">تحذير: يستخدم Linux بيئة ضيف مشتركة دون عزل صارم. قد تؤثر الأوامر وGit على ملفات أخرى أو الشبكة. قد يشغّل push والبناء سير العمل ويستخدم أسرار المستودع والحصص. فعّل هذا للرمز الموثوق فقط. تتطلب الفروع الأخرى وإنشاء المستودعات وطلبات الدمج والنشر المباشر تأكيدًا.</string>
+    <string name="project_permissions_branch">فرع Git (اختياري؛ اتركه فارغًا لتأكيد العمليات البعيدة)</string>
+    <string name="project_permissions_changed">تغير المشروع أو اتصال GitHub. أعد فتح الأذونات.</string>
+</resources>

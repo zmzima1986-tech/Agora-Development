@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_permissions_title">Quyền dự án</string>
+    <string name="project_permissions_manual">Thủ công</string>
+    <string name="project_permissions_trusted">Dự án tin cậy</string>
+    <string name="project_permissions_autonomous">Tự động</string>
+    <string name="project_permissions_explanation">Thủ công xác nhận thay đổi. Tin cậy cho phép tệp, lệnh Git giới hạn và clone/pull nhánh đã chọn. Tự động thêm shell, push, bản dựng và tải APK của lần chạy đã xác minh. Hết hạn sau một giờ hoặc khi khởi động lại ứng dụng. Tác vụ đã chấp nhận có thể tiếp tục.</string>
+    <string name="project_permissions_warning">Cảnh báo: Linux dùng môi trường khách chung, không cách ly nghiêm ngặt. Lệnh và Git có thể ảnh hưởng tệp khác hoặc mạng. Push và bản dựng có thể kích hoạt quy trình, dùng bí mật kho và hạn mức. Chỉ dùng mã tin cậy. Nhánh khác, tạo kho, PR và xuất bản trực tiếp vẫn cần xác nhận.</string>
+    <string name="project_permissions_branch">Nhánh Git (tùy chọn; để trống để xác nhận thao tác từ xa)</string>
+    <string name="project_permissions_changed">Dự án hoặc kết nối GitHub đã thay đổi. Mở lại quyền.</string>
+</resources>

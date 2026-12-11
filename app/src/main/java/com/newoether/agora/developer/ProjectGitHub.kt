@@ -33,13 +33,25 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
             try { out.write(record.toString().toByteArray()); atomic.finishWrite(out) }
             catch (e: Exception) { atomic.failWrite(out); throw e }
         }
+        projectPermissions.revoke(base, id)
         Unit
     }
+
+    /** Non-secret identity; never exposes the encrypted credential or its digest to a model. */
+    fun permissionBinding(): ProjectBindingIdentity? = runCatching {
+        val bytes = synchronized(ProjectGitHub::class.java) { AtomicFile(file).readFully() }
+        val record = JSONObject(bytes.toString(Charsets.UTF_8))
+        val revision = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it.toInt() and 255) }
+        ProjectBindingIdentity(record.getString("repo"), record.getLong("id"), revision)
+    }.getOrNull()
 
     suspend fun perform(
         action: String, branch: String = "", expectedId: Long? = null,
         options: GitHubOptions = GitHubOptions(), sandbox: com.newoether.agora.sandbox.SandboxManager? = null,
+        authorization: (() -> Unit)? = null,
     ): String = withContext(Dispatchers.IO) {
+        authorization?.invoke()
         val record = synchronized(ProjectGitHub::class.java) { JSONObject(AtomicFile(file).readFully().toString(Charsets.UTF_8)) }
         val repo = record.getString("repo")
         require(slug.matches(repo))
@@ -74,6 +86,7 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
                 "Choose a development branch"
             }
             checkBinding()
+            authorization?.invoke()
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
         }
         when (action) {
@@ -136,7 +149,8 @@ internal class ProjectGitHub(private val base: File, private val id: String) {
                 val artifactId = requireNotNull(options.artifactId)
                 val folder = File(base, "developer-artifacts/$id")
                 val apk = kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
-                    api.downloadApk(repo, actual, runId, artifactId, folder, options.sha)
+                    authorization?.invoke()
+                    api.downloadApk(repo, actual, runId, artifactId, folder, options.sha, options.branch, authorization)
                 }
                 JSONObject().put("artifact_id", artifactId).put("run_id", runId)
                     .put("name", apk.name).put("size", apk.length())

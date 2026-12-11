@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_permissions_title">Projektberechtigungen</string>
+    <string name="project_permissions_manual">Manuell</string>
+    <string name="project_permissions_trusted">Vertrauenswürdiges Projekt</string>
+    <string name="project_permissions_autonomous">Autonom</string>
+    <string name="project_permissions_explanation">Manuell bestätigt Änderungen. Vertrauen erlaubt Projektdateien, begrenzte Git-Befehle und Clone/Pull im gewählten Branch. Autonom erlaubt auch Shell, Push, Builds und APK-Downloads geprüfter Läufe. Gültig für eine Stunde oder bis zum Neustart. Angenommene Aufgaben können weiterlaufen.</string>
+    <string name="project_permissions_warning">Achtung: Linux nutzt ein gemeinsames Gastsystem ohne strikte Isolation. Befehle und Git können andere Dateien oder das Netzwerk betreffen. Push und Builds können Workflows auslösen, Repository-Geheimnisse nutzen und Kontingente verbrauchen. Nur vertrauenswürdigen Code zulassen. Andere Branches, neue Repositories, PRs und direkte Veröffentlichung erfordern Bestätigung.</string>
+    <string name="project_permissions_branch">Git-Branch (optional; leer: Remote-Bestätigung)</string>
+    <string name="project_permissions_changed">Projekt oder GitHub-Verbindung geändert. Berechtigungen erneut öffnen.</string>
+</resources>

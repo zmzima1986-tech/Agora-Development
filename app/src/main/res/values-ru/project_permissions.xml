@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_permissions_title">Разрешения проекта</string>
+    <string name="project_permissions_manual">Ручной</string>
+    <string name="project_permissions_trusted">Доверенный проект</string>
+    <string name="project_permissions_autonomous">Автономный</string>
+    <string name="project_permissions_explanation">Ручной: подтверждение изменений. Доверенный: файлы, ограниченные команды Git, clone/pull выбранной ветки. Автономный: также shell, push, сборки и загрузка APK подтверждённого запуска. Действует один час или до перезапуска приложения. Принятые задания могут продолжаться.</string>
+    <string name="project_permissions_warning">Внимание: Linux использует общий гостевой контейнер, без строгой изоляции. Команды и Git могут затронуть другие файлы или сеть. Push и сборки могут запускать workflows, использовать секреты репозитория и лимиты. Включайте только для доверенного кода. Другие ветки, создание репозиториев, PR и прямая публикация требуют подтверждения.</string>
+    <string name="project_permissions_branch">Ветка Git (необязательно; пусто — подтверждать удалённые действия)</string>
+    <string name="project_permissions_changed">Проект или привязка GitHub изменились. Откройте разрешения заново.</string>
+</resources>

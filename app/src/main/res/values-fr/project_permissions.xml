@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="project_permissions_title">Autorisations du projet</string>
+    <string name="project_permissions_manual">Manuel</string>
+    <string name="project_permissions_trusted">Projet de confiance</string>
+    <string name="project_permissions_autonomous">Autonome</string>
+    <string name="project_permissions_explanation">Manuel confirme les modifications. Confiance autorise fichiers, commandes Git limitées et clone/pull de la branche choisie. Autonome ajoute shell, push, compilations et APK de builds vérifiés. Expire après une heure ou au redémarrage. Les tâches acceptées peuvent continuer.</string>
+    <string name="project_permissions_warning">Attention : Linux utilise un environnement partagé sans isolation stricte. Les commandes et Git peuvent affecter d’autres fichiers ou le réseau. Push et builds peuvent déclencher des workflows, utiliser des secrets et consommer des quotas. Réservé au code de confiance. Autres branches, création de dépôts, PR et publication directe exigent confirmation.</string>
+    <string name="project_permissions_branch">Branche Git (facultative ; vide : confirmer les actions distantes)</string>
+    <string name="project_permissions_changed">Projet ou connexion GitHub modifié. Rouvrez les autorisations.</string>
+</resources>
