@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      full_tests:
+        description: Run full test suite before packaging (required for stable releases)
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -17,6 +22,8 @@ concurrency:
 jobs:
   test:
     name: Unit tests
+    # Developer APK pushes do not repeat the full suite. Stable/master and PR builds retain the gate.
+    if: github.ref != 'refs/heads/developer/release' || github.event_name == 'workflow_dispatch' && inputs.full_tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -76,12 +83,16 @@ jobs:
 
   build:
     needs: test
+    if: ${{ !cancelled() && (needs.test.result == 'success' || (needs.test.result == 'skipped' && github.ref == 'refs/heads/developer/release' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.full_tests)))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
+
+      - name: Verify locale string keys before packaging
+        run: python3 development/checkpoint/check_locale_keys.py
 
       - uses: actions/setup-java@v4
         with:

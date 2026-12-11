@@ -184,3 +184,7 @@ Browser registration follow-up: bind and serve the loopback socket off the UI th
 ## GitHub login focused CI repair
 
 Run 48753069048 compiled the code and passed locale preflight and host PTY but failed 4/90 tests. Downloaded exact XML reports (artifact 16504512674): all four failures are Android org.json.JSONObject.put/optString not mocked, not assertions about OAuth, JWT or repository scopes. Apply the repository's existing Robolectric runner/SDK 35/plain Application to both GitHub JSON test classes. All original assertions remain; production code unchanged. New focused CI must confirm before release; live registration not yet verified.
+
+## Intermediate APK workflow (owner policy)
+
+Implemented the fast developer release path: pushes to developer/release skip full unit test job, while locale validation, native compilation, package/signature verification and PRoot checks remain. Stable/master and pull request builds retain the existing full-test gate. Manual dispatch defaults to full tests; an explicitly selected fast dispatch is allowed only on developer/release. Failed or cancelled tests never count as success. All Astra branches work/astra-* excluded from automatic focused checks after integration; the current branch dev/parallel-tools does not match automatic CI. Existing dev.4 run untouched. No tests, builds or CI launched for these changes. Workflow unverified until the next authorized build.
