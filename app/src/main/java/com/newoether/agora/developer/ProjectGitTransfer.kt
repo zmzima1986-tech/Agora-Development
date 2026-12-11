@@ -169,24 +169,15 @@ internal class ProjectGitTransfer(private val base: File, private val projectId:
             g update-ref --no-deref 'refs/remotes/origin/$branch' '$sha'
             g checkout --no-recurse-submodules -b '$branch' '$sha'
             g branch --set-upstream-to='origin/$branch' '$branch'
-            test "${'
+            test "$(g rev-parse HEAD)" = '$sha'
+            g fsck --full --no-dangling
+            g status --porcelain
         """.trimIndent()
         revalidate()
         currentCoroutineContext().ensureActive()
         workspace.whileGitWrites {
             sandbox.projectGitStep(projectId, stage, true, script)
         }
-        JSONObject().put("action", "clone").put("repository", repo).put("branch", branch).put("head", sha)
-            .put("submodules_initialized", false)
-    }
-}
-}(g rev-parse HEAD)" = '$sha'
-            g fsck --full --no-dangling
-            g status --porcelain
-        """.trimIndent()
-        revalidate()
-        currentCoroutineContext().ensureActive()
-        sandbox.projectGitStep(projectId, stage, true, script)
         JSONObject().put("action", "clone").put("repository", repo).put("branch", branch).put("head", sha)
             .put("submodules_initialized", false)
     }
