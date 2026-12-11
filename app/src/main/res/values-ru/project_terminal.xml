@@ -10,7 +10,7 @@
     <string name="project_terminal_agent">Агент</string>
     <string name="project_terminal_user">Пользователь</string>
     <string name="project_terminal_log_range">Общий stdout/stderr: байты %1$d–%2$d из %3$d</string>
-    <string name="project_terminal_dropped">Ранние недоступные байты: %1$d</string>
+    <string name="project_terminal_dropped">Пропущенные байты перед страницей: %1$d</string>
     <string name="project_terminal_input">Ввод терминала</string>
     <string name="project_terminal_send">Отправить</string>
     <string name="project_terminal_resize">Размер PTY</string>

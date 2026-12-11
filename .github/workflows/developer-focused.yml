@@ -32,10 +32,12 @@ jobs:
           cache-read-only: false
       - name: Fetch sherpa-onnx AAR
         run: bash ./.github/fetch-sherpa-aar.sh
+      - name: Host PTY integration test
+        run: python3 development/checkpoint/test_project_pty.py
       - name: Focused developer tests
         run: |
           chmod +x ./gradlew
-          ./gradlew :app:testFdroidDebugUnitTest --tests 'com.newoether.agora.developer.*' --tests 'com.newoether.agora.ui.workspacepanel.*' --tests 'com.newoether.agora.ui.chat.ChatDrawerHostTest' --tests 'com.newoether.agora.ui.chat.ChatDrawerContentTest' --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+          ./gradlew :app:testFdroidDebugUnitTest --tests 'com.newoether.agora.developer.*' --tests 'com.newoether.agora.sandbox.SandboxJobStoreTest' --tests 'com.newoether.agora.sandbox.ProjectTerminalTest' --tests 'com.newoether.agora.ui.workspacepanel.*' --tests 'com.newoether.agora.ui.chat.ChatDrawerHostTest' --tests 'com.newoether.agora.ui.chat.ChatDrawerContentTest' --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
           ./gradlew verifyKotlinFileSize :app:compilePlayDebugKotlin --build-cache --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process --stacktrace
       - name: Upload focused test reports
         if: always()

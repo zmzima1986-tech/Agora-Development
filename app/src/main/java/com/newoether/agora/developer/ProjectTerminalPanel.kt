@@ -201,7 +201,7 @@ internal fun ProjectTerminalPanel(project: String, manager: SandboxManager?, ref
                 style = MaterialTheme.typography.labelSmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { viewOffset = (currentLog.start - LOG_PAGE).coerceAtLeast(0) },
-                    enabled = currentLog.start > 0 && currentLog.dropped == 0L) {
+                    enabled = currentLog.start > 0 && (viewOffset == null || currentLog.dropped <= 3)) {
                     Text(stringResource(R.string.project_terminal_older))
                 }
                 TextButton(onClick = { viewOffset = currentLog.next },

@@ -10,7 +10,7 @@
     <string name="project_terminal_agent">Agent</string>
     <string name="project_terminal_user">User</string>
     <string name="project_terminal_log_range">Merged stdout/stderr: bytes %1$d–%2$d of %3$d</string>
-    <string name="project_terminal_dropped">Unavailable earlier bytes: %1$d</string>
+    <string name="project_terminal_dropped">Skipped bytes before page: %1$d</string>
     <string name="project_terminal_input">Terminal input</string>
     <string name="project_terminal_send">Send</string>
     <string name="project_terminal_resize">PTY size</string>
