@@ -5,9 +5,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import java.io.File
 
+private val revisionMutation = Regex("git at ([0-9a-f]{40}) (add -A|commit -m .+)")
+internal const val PROJECT_GIT = "GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git --no-pager -c core.hooksPath=/dev/null -c core.fsmonitor=false"
+
 /** Only fixed invocations enter the guest shell. User-supplied commit messages are one quoted argument. */
 internal fun projectLinuxCommand(input: String): String? {
-    val git = "GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git --no-pager -c core.hooksPath=/dev/null -c core.fsmonitor=false"
+    val git = PROJECT_GIT
+    revisionMutation.matchEntire(input)?.let { match ->
+        val validated = requireNotNull(projectLinuxCommand("git " + match.groupValues[2]))
+        return "head=\"\$($git rev-parse --verify HEAD)\" && test \"\$head\" = '${match.groupValues[1]}' && $validated"
+    }
     return when (input) {
         "git init" -> "$git init -b developer"
         "git status" -> "$git status --short --branch"
@@ -30,7 +37,7 @@ internal fun projectLinuxCommand(input: String): String? {
 }
 
 internal fun projectGitMutation(command: String) =
-    command == "git init" || command == "git add -A" || command.startsWith("git commit -m ")
+    revisionMutation.matches(command) || command == "git init" || command == "git add -A" || command.startsWith("git commit -m ")
 
 internal suspend fun runProjectCommand(
     base: File, id: String, input: String, sandbox: SandboxManager?, onOutput: ((String) -> Unit)? = null,

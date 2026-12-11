@@ -8,11 +8,22 @@ internal object ProjectAndroidBuild {
         return task
     }
 
-    fun assemble(task: String): String {
+    fun assemble(task: String, sourceSha: String? = null): String {
         validateTask(task)
+        val wrapper = "sh ./gradlew --no-daemon --console=plain '$task'"
+        val checkWrapper = "test -f ./gradlew || { echo 'Missing Gradle wrapper' >&2; exit 2; }"
+        if (sourceSha == null) return "set -eu\n$checkWrapper\nexec $wrapper"
+        validateGitHubSha(sourceSha)
         return """set -eu
-            |test -f ./gradlew || { echo 'Missing Gradle wrapper' >&2; exit 2; }
-            |exec sh ./gradlew --no-daemon --console=plain '$task'
+            |$checkWrapper
+            |check_source() {
+            |  head=$($PROJECT_GIT rev-parse --verify HEAD) || return 1
+            |  changes=$($PROJECT_GIT status --porcelain=v1 --untracked-files=normal) || return 1
+            |  test "${'$'}head" = '$sourceSha' && test -z "${'$'}changes"
+            |}
+            |check_source || { echo 'Expected clean source at $sourceSha before build' >&2; exit 3; }
+            |$wrapper
+            |check_source || { echo 'Source changed during build; inspect the worktree' >&2; exit 3; }
         """.trimMargin()
     }
 

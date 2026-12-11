@@ -61,7 +61,7 @@ internal class DeveloperTools(
                 "artifact_id" to ToolProperty("integer", "Artifact ID for download_apk; successful run_id is required"),
                 "page" to ToolProperty("integer", "Page number, starts at 1"),
                 "log_offset" to ToolProperty("integer", "Character offset from next_offset for logs")), "action"),
-        tool("project_android", "Local Android build in this project's installed F-Droid Linux. environment reports observed prerequisites. assemble runs the project's Gradle wrapper as a background job. Use project_terminal wait/output for its job_id, inspect errors, edit and verify. Use GitHub Actions if the guest lacks a compatible Android toolchain.",
+        tool("project_android", "Local Android build in this project's installed F-Droid Linux. environment reports observed prerequisites. assemble runs the project's Gradle wrapper as a background job. Use project_terminal wait/tail/output for its job_id. Commit fixes and pass the new source_sha to rebuild. Use GitHub Actions if the guest lacks a compatible Android toolchain.",
             mapOf("action" to ToolProperty("string", "environment, assemble, prepare_workflow, inspect_apk, export_apk"),
                 "path" to ToolProperty("string", "Project-relative APK for inspection/export; omit for an already downloaded Actions artifact"),
                 "sha256" to ToolProperty("string", "Required exact SHA-256 from inspect_apk or download_apk for export to Downloads"),
@@ -69,6 +69,7 @@ internal class DeveloperTools(
                 "artifact_id" to ToolProperty("integer", "Exact downloaded artifact for export"),
                 "branch" to ToolProperty("string", "prepare_workflow: non-default project branch; its next push triggers a build"),
                 "apk_path" to ToolProperty("string", "prepare_workflow: one exact relative APK output path"),
+                "source_sha" to ToolProperty("string", "assemble: optional full Git HEAD of a clean working tree, use on each commit"),
                 "java_version" to ToolProperty("integer", "prepare_workflow: JDK major 17 or 21 for this project"),
                 "task" to ToolProperty("string", "Exact assemble task, e.g. :app:assembleDebug"),
                 "timeout_ms" to ToolProperty("integer", "Deadline for assemble, default 1800000 ms")), "action"),
@@ -81,7 +82,7 @@ internal class DeveloperTools(
         tool("project_shell", "Run a shell command in the current project directory inside the installed Linux PRoot guest. Requires manual approval unless the user enabled autonomous commands for this project. PRoot is not a security sandbox; use trusted commands only. No GitHub token is passed to the shell. Returns output and exit code.",
             mapOf("command" to ToolProperty("string", "Shell command or script"),
                 "timeout_ms" to ToolProperty("integer", "Deadline 1000 to 120000 ms, default 30000")), "command"),
-        tool("project_command", "Run pwd, ls [dir], wc file, sha256sum file. Linux: git rev-parse HEAD, git branch --show-current, git init/status/diff/diff --cached/log/branch/add -A/commit -m message, git/bash/python3 --version.",
+        tool("project_command", "Run pwd, ls [dir], wc file, sha256sum file. Linux: git rev-parse HEAD, git branch --show-current, git init/status/diff/diff --cached/log/branch/add -A/commit -m message, git/bash/python3 --version. For subsequent commits use git at <full current HEAD> add -A or git at <full current HEAD> commit -m message.",
             mapOf("command" to ToolProperty("string", "One supported command")), "command"),
     )
 
@@ -213,7 +214,7 @@ internal class DeveloperTools(
             return when (action) {
                 "start" -> {
                     check(manager.isAvailableSync()) { "Install F-Droid Linux first" }
-                    val command = if (android == "assemble") ProjectAndroidBuild.assemble(args.getValue("task").jsonPrimitive.content)
+                    val command = if (android == "assemble") ProjectAndroidBuild.assemble(args.getValue("task").jsonPrimitive.content, args["source_sha"]?.jsonPrimitive?.content)
                         else args.getValue("command").jsonPrimitive.content
                     val timeout = args["timeout_ms"]?.let { it.jsonPrimitive.content.toInt() }
                         ?: if (android == "assemble") 1_800_000 else 600_000
