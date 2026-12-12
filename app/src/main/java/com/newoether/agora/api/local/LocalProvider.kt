@@ -26,6 +26,12 @@ import com.newoether.agora.viewmodel.GenerationCancelHandle
 import kotlin.coroutines.coroutineContext
 
 private const val CONTEXT_EXCEEDED_PREFIX = "LOCAL_CONTEXT_EXCEEDED:"
+internal const val DEVELOPER_LOCAL_CONTEXT_LIMIT = 8192
+
+/** Temporary mobile stability ceiling. The saved model configuration is not changed. */
+internal fun effectiveLocalContext(modelContext: Int, requestContext: Int, developer: Boolean): Int =
+    minOf(modelContext, requestContext, if (developer) DEVELOPER_LOCAL_CONTEXT_LIMIT else Int.MAX_VALUE)
+        .coerceAtLeast(1)
 
 internal fun localGenerationFailure(
     event: LlamaGenerationEvent.Failed,
@@ -75,18 +81,24 @@ class LocalProvider(
             return@flow
         }
 
+        val developer = context.packageName == "com.newoether.agora.development"
+        val localContextWindow = effectiveLocalContext(modelConfig.nCtx, config.maxContextWindow, developer)
+        if (developer) {
+            com.newoether.agora.util.CrashReporter.note("local_generation_start nCtx=$localContextWindow")
+            DebugLog.d(TAG, "Developer local context allocated: $localContextWindow")
+        }
+
         // The process runtime owns strict FIFO admission and the single Chat-or-Embedding resident.
         // This block covers model/context mutation, template rendering, and complete generation.
         val executed = LocalModelRuntime.runChat(
             modelPath = modelConfig.localFilePath,
-            nCtx = modelConfig.nCtx,
+            nCtx = localContextWindow,
             nThreads = settings.localInferenceThreads.first(),
             kvCacheType = settings.localKvCacheType.first(),
         ) { engine ->
 
         // Build template messages, collecting images per-message with <__media__> markers
         val imagePaths = mutableListOf<String>()
-        val localContextWindow = minOf(config.maxContextWindow, modelConfig.nCtx).coerceAtLeast(1)
         val resolvedRequest = config.copy(maxContextWindow = localContextWindow).resolveRequest(
             messages,
             fallbackCosts = com.newoether.agora.api.util.tokens.ContextCostModels.forModel(
@@ -328,6 +340,7 @@ class LocalProvider(
         )
         terminalError?.let { emit(StreamEvent.Error(it)) }
         }
+        if (developer) com.newoether.agora.util.CrashReporter.note("local_generation_end")
         if (!executed) {
             emit(StreamEvent.Error(GenerationError.LocalModel(
                 "Failed to load model: ${modelConfig.alias}"

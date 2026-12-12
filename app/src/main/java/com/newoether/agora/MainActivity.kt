@@ -253,6 +253,7 @@ class MainActivity : ComponentActivity() {
                                 shareRequest = shareRequests.firstOrNull(),
                                 onShareConsumed = shareInbox::consume,
                             )
+                            com.newoether.agora.developer.DeveloperExitNotice()
                         }
                     }
                 }

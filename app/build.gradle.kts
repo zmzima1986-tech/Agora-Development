@@ -42,8 +42,8 @@ android {
         }
         minSdk = 26
         targetSdk = 36
-        versionCode = if (developerInstall) 44 else 37
-        versionName = if (developerInstall) "2.3.4-dev.7" else "2.3.4"
+        versionCode = if (developerInstall) 45 else 37
+        versionName = if (developerInstall) "2.3.4-dev.8" else "2.3.4"
         manifestPlaceholders["agoraAppLabel"] = if (developerInstall) "Agora Developer" else "@string/app_name"
 
 
