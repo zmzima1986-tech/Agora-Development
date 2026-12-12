@@ -42,8 +42,8 @@ android {
         }
         minSdk = 26
         targetSdk = 36
-        versionCode = if (developerInstall) 45 else 37
-        versionName = if (developerInstall) "2.3.4-dev.8" else "2.3.4"
+        versionCode = if (developerInstall) 46 else 37
+        versionName = if (developerInstall) "2.3.4-dev.9" else "2.3.4"
         manifestPlaceholders["agoraAppLabel"] = if (developerInstall) "Agora Developer" else "@string/app_name"
 
 
@@ -54,7 +54,8 @@ android {
         externalNativeBuild {
             cmake {
                 cppFlags += "-std=c++17"
-                arguments += listOf("-DANDROID_STL=c++_shared")
+                arguments += listOf("-DANDROID_STL=c++_shared",
+                    "-DAGORA_COMPAT_ARM_CPU=" + if (developerInstall) "ON" else "OFF")
                 targets += listOf("agora_llama", "agora_proot")
             }
         }

@@ -22,7 +22,14 @@ set(BUILD_SHARED_LIBS ON CACHE BOOL "" FORCE)
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_BACKEND_DL ON CACHE BOOL "" FORCE)
 set(GGML_CPU_ALL_VARIANTS ON CACHE BOOL "" FORCE)
-set(GGML_CPU_KLEIDIAI ON CACHE BOOL "" FORCE)
+option(AGORA_COMPAT_ARM_CPU "Use the baseline ARM CPU backend for Developer crash isolation" OFF)
+if(AGORA_COMPAT_ARM_CPU AND ANDROID_ABI STREQUAL "arm64-v8a")
+    set(GGML_CPU_KLEIDIAI OFF CACHE BOOL "" FORCE)
+    set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+else()
+    set(GGML_CPU_KLEIDIAI ON CACHE BOOL "" FORCE)
+    set(GGML_LLAMAFILE ON CACHE BOOL "" FORCE)
+endif()
 set(GGML_VULKAN OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
 
@@ -82,6 +89,11 @@ add_library(agora_llama SHARED
     llama_chat_generation.cpp
 )
 target_link_libraries(agora_llama llama llama-common mtmd log)
+if(AGORA_COMPAT_ARM_CPU AND ANDROID_ABI STREQUAL "arm64-v8a")
+    add_dependencies(agora_llama ggml-cpu-android_armv8.0_1)
+    target_compile_definitions(agora_llama PRIVATE AGORA_COMPAT_ARM_CPU=1
+        AGORA_BASELINE_CPU_LIBRARY="$<TARGET_FILE_NAME:ggml-cpu-android_armv8.0_1>")
+endif()
 target_include_directories(agora_llama PRIVATE ${LLAMA_CPP_DIR}/include ${LLAMA_CPP_DIR}/tools/mtmd)
 target_link_options(agora_llama PRIVATE
     -Wl,--build-id=none -Wl,--hash-style=gnu -Wl,--icf=all -Wl,--threads=1

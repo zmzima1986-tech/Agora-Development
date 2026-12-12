@@ -37,7 +37,18 @@ Java_com_newoether_agora_api_LlamaEngine_nativeInitializeBackends(
     std::string directory;
     if (!read_java_path(env, native_library_dir, directory)) return JNI_FALSE;
 
+#if defined(AGORA_COMPAT_ARM_CPU)
+    // Do not probe or load higher ISA variants on the compatibility build.
+    // The pinned ggml Android baseline is built without optional ARM extensions.
+    const std::string baseline = directory + "/" + AGORA_BASELINE_CPU_LIBRARY;
+    __android_log_print(ANDROID_LOG_INFO, LOG_TAG, "Loading compatibility CPU backend: %s", AGORA_BASELINE_CPU_LIBRARY);
+    if (!ggml_backend_load(baseline.c_str())) {
+        __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, "Compatibility CPU backend unavailable");
+        return JNI_FALSE;
+    }
+#else
     ggml_backend_load_all_from_path(directory.c_str());
+#endif
 
     if (!ggml_backend_reg_by_name("CPU")) {
         LOGE("No compatible CPU backend was loaded");
